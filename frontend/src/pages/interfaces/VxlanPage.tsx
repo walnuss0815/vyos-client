@@ -1,4 +1,5 @@
-import { TunnelStateNote, UnencryptedIntro } from '../../components/interfaces/TunnelNotes'
+import { AreaHelp } from '../../components/AreaLayout'
+import { TunnelStateNote, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import { VxlanFields, VxlanOptions } from '../../components/interfaces/VxlanFields'
 import { TUNNEL_ADDRESS_HINT } from '../../lib/interfaceConfigForm'
@@ -22,10 +23,8 @@ const VXLAN: VirtualInterfaceType<VxlanValues> = {
 export default function VxlanPage() {
   return (
     <>
-      <UnencryptedIntro>
-        VXLAN joins networks at several places, such as sites or hypervisors, as if they were on one switch. Add the
-        interface to a bridge for that.
-      </UnencryptedIntro>
+      <AreaHelp text="VXLAN joins networks at several places as if they were on one switch. Add the interface to a bridge for that." />
+      <UnencryptedWarning />
       <VirtualInterfaces
         type={VXLAN}
         columns={[

@@ -197,11 +197,11 @@ describe('DhcpNetworkPage', () => {
   it('checks and adds a reservation', async () => {
     await open()
     await click('Edit subnet 192.0.2.0/24')
-    expect(entryField('reservation 1', 'Host name')).toBeDisabled()
+    expect(entryField('reservation 1', 'Host name')).toHaveAttribute('readonly')
     await click('Add reservation')
     const added = (name: string) => entryField('reservation 2', name)
     await fill(added('Host name'), 'printer')
-    expect(added('Host name')).toHaveAccessibleDescription('printer already exists.')
+    expect(added('Host name')).toHaveAccessibleDescription('printer already exists. Enter another one.')
     await fill(added('Host name'), 'my_nas')
     expect(added('Host name')).toHaveAccessibleDescription('Use only letters, digits, dots and -.')
     await fill(added('Host name'), 'nas')
@@ -248,7 +248,7 @@ describe('DhcpNetworkPage', () => {
     await click('Add subnet')
     expect(field('ID')).toHaveValue('10')
     await fill(field('Subnet'), '198.51.100.0/24')
-    expect(field('Subnet')).toHaveAccessibleDescription('198.51.100.0/24 already exists.')
+    expect(field('Subnet')).toHaveAccessibleDescription('198.51.100.0/24 already exists. Enter another one.')
   })
 
   it('shows only some names of many reservations', async () => {

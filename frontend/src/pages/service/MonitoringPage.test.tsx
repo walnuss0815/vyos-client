@@ -181,7 +181,7 @@ describe('MonitoringPage', () => {
     await click('Add DNS check')
     const probe = within(screen.getByRole('group', { name: 'DNS check 1' }))
     await fill(probe.getByRole('textbox', { name: 'Name' }), 'ping')
-    expect(probe.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription('Already in the list.')
+    expect(probe.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription('Already in the list. Enter another one.')
     await fill(probe.getByRole('textbox', { name: 'Name' }), 'dns')
     await fill(probe.getByRole('textbox', { name: 'Ask for' }), 'example.com')
     await queueForm('Prometheus Blackbox exporter')

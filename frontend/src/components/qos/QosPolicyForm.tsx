@@ -4,6 +4,7 @@ import type { Queued } from '../../lib/queuedRows'
 import type { ConfigOp } from '../../lib/vyosApi'
 import EntryDrawer from '../EntryDrawer'
 import Fieldset from '../Fieldset'
+import TextField from '../TextField'
 import QosOptionFields from './QosOptionFields'
 import QosPrecedenceFields from './QosPrecedenceFields'
 
@@ -45,16 +46,26 @@ export default function QosPolicyForm({ policy, policies, isChecked, toOps, onCl
 
         return (
           <>
-            <NativeSelect
-              label="Type"
-              required={!policy}
-              disabled={!!policy}
-              value={values.type}
-              onChange={(e) => update('type', e.target.value)}
-              data={Object.entries(QOS_POLICY_TYPES).map(([value, type]) => ({ value, label: type.label }))}
-              description={help}
-              inputWrapperOrder={['label', 'input', 'description', 'error']}
-            />
+            {policy ? (
+              <TextField
+                label="Type"
+                value={QOS_POLICY_TYPES[values.type].label}
+                onChange={() => {}}
+                description={help}
+                inputWrapperOrder={['label', 'input', 'description', 'error']}
+                locked
+              />
+            ) : (
+              <NativeSelect
+                label="Type"
+                required
+                value={values.type}
+                onChange={(e) => update('type', e.target.value)}
+                data={Object.entries(QOS_POLICY_TYPES).map(([value, type]) => ({ value, label: type.label }))}
+                description={help}
+                inputWrapperOrder={['label', 'input', 'description', 'error']}
+              />
+            )}
             <QosOptionFields
               {...options}
               // Another type has other options and defaults.
@@ -85,8 +96,7 @@ export default function QosPolicyForm({ policy, policies, isChecked, toOps, onCl
             )}
             {classes && (
               <Text size="xs" c="dimmed">
-                You add the classes on the page of the policy, also before you commit it. Without classes, all traffic
-                is treated the same.
+                Without classes, all traffic is treated the same.
               </Text>
             )}
           </>

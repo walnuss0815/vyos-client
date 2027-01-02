@@ -92,7 +92,7 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
 
   function passwordError(submitted: boolean) {
     if (submitted && authType && !willHavePassword) return 'Enter a password, or choose no authentication.'
-    if ((password ?? '').trim().length > 8) return 'Too long, at most 8 characters.'
+    if ((password ?? '').trim().length > 8) return 'Enter at most 8 characters.'
   }
 
   function addressFields(key: 'addresses' | 'excludedAddresses', submitted: boolean) {
@@ -104,14 +104,14 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
           <TextField
             label="Address"
             required={isNew}
-            disabled={!isNew}
+            locked={!isNew}
             placeholder="192.0.2.254/24"
             value={entry.address}
             onChange={(address) => change({ address })}
             error={
               isNew &&
               ((submitted && !address && 'Enter an address.') ||
-                (address && listedTwice && 'Already in the list.') ||
+                (address && listedTwice && 'Already in the list. Enter another one.') ||
                 hostAddressError(address))
             }
           />
@@ -147,7 +147,7 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
             label="Name"
             required={!group}
             data-autofocus={group ? undefined : true}
-            disabled={!!group}
+            locked={!!group}
             value={nameInput}
             onChange={setNameInput}
             error={!group && (submitted || name) && newNameError(name, groups)}
@@ -158,7 +158,7 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
             {...field('description')}
             error={descriptionError(values.description)}
           />
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <InterfaceField
               label="Interface"
               required
@@ -290,7 +290,7 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
           </OptionalFieldset>
 
           <OptionalFieldset legend="Authentication" empty={!authType && !willHavePassword}>
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <SelectField
                 label="Type"
                 options={['plaintext-password', 'ah']}

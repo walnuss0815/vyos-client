@@ -199,7 +199,7 @@ export default function RipSettings({ version, rip }: RipSettingsProps) {
                         <TextField
                           label="Neighbors in"
                           required={isNew}
-                          disabled={!isNew}
+                          locked={!isNew}
                           placeholder="192.0.2.0/24"
                           value={entry.network}
                           onChange={(network) => change({ network })}
@@ -207,7 +207,7 @@ export default function RipSettings({ version, rip }: RipSettingsProps) {
                             entry.network.trim()
                               ? (prefixError(entry.network, false) ??
                                 (values.distances.filter(({ network }) => network.trim() === entry.network.trim()).length > 1 &&
-                                  'Already in the list.'))
+                                  'Already in the list. Enter another one.'))
                               : submitted && 'Enter a network.'
                           }
                           hint="The address of the neighbor that announces a route counts, not its destination."

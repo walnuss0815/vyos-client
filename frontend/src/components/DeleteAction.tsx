@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { QueuedStatus } from '../lib/queuedRows'
 import { toggleDeletion } from '../store/pendingChanges'
-import DeleteDialog from './DeleteDialog'
+import ConfirmDialog from './ConfirmDialog'
 import RowAction from './RowAction'
 
 interface DeleteActionProps {
@@ -43,7 +43,7 @@ export default function DeleteAction({ row, path, emptyParent, target, warning, 
         onClick={asksFirst ? () => setAsking(true) : toggle}
       />
       {asking && warning && (
-        <DeleteDialog target={target} warning={warning} onDelete={toggle} onClose={() => setAsking(false)} />
+        <ConfirmDialog action="Delete" target={target} warning={warning} onConfirm={toggle} onClose={() => setAsking(false)} />
       )}
     </>
   )

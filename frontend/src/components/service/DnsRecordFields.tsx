@@ -118,7 +118,7 @@ function MailServersField({ values, update, submitted, isRequired }: EntriesProp
       error={isRequired && values.mailServers.length === 0 && 'Add at least one mail server.'}
     >
       {({ host, priority }, change, isNew) => (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <EntryNameField
             names={values.mailServers.map((server) => server.host)}
             value={host}
@@ -155,7 +155,7 @@ function HostsField({ values, update, hostNames, isRequired }: EntriesProps & { 
       error={isRequired && values.hosts.length === 0 && 'Add at least one server.'}
     >
       {({ host, port, priority, weight }, change) => (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SuggestField
             label="Name"
             required
@@ -227,7 +227,7 @@ function RulesField({ values, update, submitted }: EntriesProps) {
         })
         return (
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Service"
                 required

@@ -11,7 +11,8 @@ import RipPage from './RipPage'
 import RpkiPage from './RpkiPage'
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
-const click = async (name: string) => userEvent.click(await screen.findByRole('button', { name }))
+// An empty list has its add button twice.
+const click = async (name: string) => userEvent.click((await screen.findAllByRole('button', { name }))[0])
 const queueDrawer = () =>
   userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
 const text = (name: string) => screen.getByRole('textbox', { name })

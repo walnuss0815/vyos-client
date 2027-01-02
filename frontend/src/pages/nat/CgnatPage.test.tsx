@@ -133,3 +133,15 @@ it('warns about source rules for the same customers', async () => {
     'Exclude 100.64.0.0/24 with a rule before it',
   )
 })
+
+it('says in the form of a pool whom a change cuts off', async () => {
+  renderWithProviders(<CgnatPage />)
+  await openDrawer('Edit CGNAT public pool ext')
+  expect(screen.getByText(/^VyOS ends all connections.*other ports/)).toBeInTheDocument()
+})
+
+it('says that a new pool cuts them off too, but not that they get other addresses', async () => {
+  renderWithProviders(<CgnatPage />)
+  await openDrawer('Add public pool')
+  expect(screen.getByText('VyOS ends all connections of the customers.')).toBeInTheDocument()
+})

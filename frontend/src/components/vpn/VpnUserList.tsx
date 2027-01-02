@@ -1,4 +1,4 @@
-import { Badge, Fieldset, SimpleGrid } from '@mantine/core'
+import { Fieldset, SimpleGrid } from '@mantine/core'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import { blankVpnUser, vpnUsersToOps, type VpnUser } from '../../lib/vpnAuthForm'
@@ -64,7 +64,7 @@ export default function VpnUserList({ area, path, users, options, needsPassword,
       rows={users}
       path={(name) => [...path, name]}
       columns={[nameColumn, passwordColumn, ...(isPpp ? pppColumns : [otpColumn])]}
-      badges={(user) => user.disabled && <Badge color="gray">Disabled</Badge>}
+      isDisabled={(user) => user.disabled}
       form={(user, onClose) => (
         <EntryDrawer
           noun="user"
@@ -131,7 +131,7 @@ function PppFields(form: FormState<VpnUser>) {
         hint="The user always gets this address."
       />
       <Fieldset legend="Speed limit">
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Upload (kbit/s)"
             inputMode="numeric"

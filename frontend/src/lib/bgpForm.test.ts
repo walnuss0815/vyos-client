@@ -124,7 +124,7 @@ describe('what the forms need to know about BGP', () => {
 
   it('checks the password', () => {
     expect(['', 'se!cret'].map(peerPasswordError)).toEqual([undefined, undefined])
-    for (const password of ['my secret', "it's", 'a"b', 'a!!b']) expect(peerPasswordError(password)).toMatch(/^Can't contain/)
+    for (const password of ['my secret', "it's", 'a"b', 'a!!b']) expect(peerPasswordError(password)).toMatch(/^Leave out/)
   })
 })
 

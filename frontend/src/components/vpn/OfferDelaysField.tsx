@@ -16,7 +16,7 @@ interface OfferDelaysFieldProps {
 export default function OfferDelaysField({ value, onChange, submitted }: OfferDelaysFieldProps) {
   function delayError(delay: string) {
     if (!delay) return submitted && 'Enter a time or disable.'
-    if (value.filter((other) => other.delay.trim() === delay).length > 1) return 'Already in the list.'
+    if (value.filter((other) => other.delay.trim() === delay).length > 1) return 'Already in the list. Enter another one.'
     if (delay !== 'disable' && numberError(delay, 1, 999999)) return 'Enter disable or a number from 1 to 999999.'
   }
 
@@ -34,7 +34,7 @@ export default function OfferDelaysField({ value, onChange, submitted }: OfferDe
           <SuggestField
             label="Wait (milliseconds)"
             required={isNew}
-            disabled={!isNew}
+            locked={!isNew}
             placeholder="100"
             suggestions={['disable']}
             value={delay}

@@ -83,7 +83,7 @@ export default function ZoneForm({ zone, zones, onClose }: ZoneFormProps) {
               <TextField
                 label="Name"
                 required={!zone}
-                disabled={!!zone}
+                locked={!!zone}
                 data-autofocus={zone ? undefined : true}
                 placeholder="LAN"
                 value={nameInput}
@@ -144,7 +144,7 @@ export default function ZoneForm({ zone, zones, onClose }: ZoneFormProps) {
               <Stack gap="xs">
                 <SuggestField
                   label="From zone"
-                  disabled={!isNew}
+                  locked={!isNew}
                   suggestions={others.map((other) => other.name)}
                   value={source.zone}
                   onChange={(value) => updateSource({ zone: value })}

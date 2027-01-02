@@ -40,7 +40,8 @@ const path = (...rest: string[]) => ['protocols', 'bgp', ...rest]
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+// An empty list has its add button twice.
+const click = (name: string) => userEvent.click(screen.getAllByRole('button', { name })[0])
 const queue = async () =>
   userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
 const cells = (name: string) =>
@@ -89,7 +90,7 @@ beforeEach(() => {
 
 async function openForm(page: Parameters<typeof render>[0], button: string) {
   render(page)
-  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await userEvent.click((await screen.findAllByRole('button', { name: button }))[0])
   await screen.findByRole('dialog')
 }
 
@@ -181,7 +182,7 @@ describe('the pages of BGP', () => {
     const password = screen.getByLabelText('Password')
     expect(password).toHaveValue('')
     await fill(password, 'my secret')
-    expect(screen.getByText("Can't contain spaces.")).toBeInTheDocument()
+    expect(screen.getByText('Leave out the spaces.')).toBeInTheDocument()
     await fill(password, 'secret')
     await queue()
     expect(queuedOps()).toEqual([{ op: 'set', path: path('neighbor', '192.0.2.2', 'password'), value: 'secret' }])
@@ -197,7 +198,7 @@ describe('the pages of BGP', () => {
   it('adds networks of both families and deletes one', async () => {
     await openForm('networks', 'Add networks')
     await userEvent.type(choice('Prefixes'), '198.51.100.0/24{Enter}')
-    expect(screen.getByText('198.51.100.0/24: 198.51.100.0/24 already exists.')).toBeInTheDocument()
+    expect(screen.getByText('198.51.100.0/24: 198.51.100.0/24 already exists. Enter another one.')).toBeInTheDocument()
     await userEvent.type(choice('Prefixes'), '{Backspace}203.0.113.0/24{Enter}2001:db8::/32{Enter}')
     await queue()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -222,6 +223,16 @@ describe('the pages of BGP', () => {
       { op: 'set', path: source },
       { op: 'set', path: [...source, 'metric'], value: '50' },
     ])
+  })
+
+  it('gives the focus back to the list that got its first source', async () => {
+    render('networks')
+    const name = 'Add source to Redistribution, IPv6'
+    // The one below the empty list.
+    await userEvent.click((await screen.findAllByRole('button', { name })).at(-1)!)
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Source' }), 'ospfv3')
+    await queue()
+    expect(screen.getByRole('button', { name })).toHaveFocus()
   })
 
   it('does not add a source twice', async () => {
@@ -567,7 +578,7 @@ describe('BGP in a VRF', () => {
   it('offers no routes that VyOS rejects in a VRF', async () => {
     loadVrf({ bgp: { 'system-as': '64512' } })
     render('neighbors', 'blue')
-    await userEvent.click(await screen.findByRole('button', { name: 'Add neighbor' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add neighbor' }))[0])
     const names = within(choice('Add other routes')).getAllByRole('option').map((option) => option.textContent)
     expect(names).toEqual(['None', 'EVPN', 'IPv4 multicast', 'IPv6 multicast'])
   })

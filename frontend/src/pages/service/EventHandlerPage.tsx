@@ -108,7 +108,7 @@ function EventForm({ event, events, onClose }: EventFormProps) {
           <TextField
             label="Name"
             required={!event}
-            disabled={!!event}
+            locked={!!event}
             data-autofocus={event ? undefined : true}
             placeholder="link-down"
             value={nameInput}
@@ -116,7 +116,7 @@ function EventForm({ event, events, onClose }: EventFormProps) {
             error={
               !event &&
               (submitted || name) &&
-              (newNameError(name, events) ?? (/\s/.test(name) && "Can't contain spaces."))
+              (newNameError(name, events) ?? (/\s/.test(name) && 'Leave out the spaces.'))
             }
           />
           <Fieldset legend="Log messages">
@@ -162,7 +162,7 @@ function EventForm({ event, events, onClose }: EventFormProps) {
             checkName={(name) =>
               name === 'message'
                 ? 'VyOS uses this name for the log message.'
-                : /\s/.test(name) && "Can't contain spaces."
+                : /\s/.test(name) && 'Leave out the spaces.'
             }
           />
         </Stack>

@@ -66,9 +66,6 @@ export default function IgmpProxyPage() {
         start={(onClose) => <ProxyForm proxy={proxy} onClose={onClose} />}
       >
         <div>
-          <MulticastFirewallNote ipv6={false} protocols="the protocol igmp">
-            from the provider and from your networks to the router, and from the provider to your networks
-          </MulticastFirewallNote>
           <Status proxy={proxy.committed} />
           <ProxyForm proxy={proxy} />
         </div>
@@ -143,9 +140,15 @@ function ProxyForm({ proxy, onClose }: { proxy: QueuedNode<IgmpProxy>; onClose?:
       committed={settings(proxy.committed)}
       toOps={igmpProxyToOps}
       onClose={onClose}
+      long
     >
       {({ values, update, submitted }) => (
         <Stack gap="sm">
+          {onClose && (
+            <MulticastFirewallNote ipv6={false} protocols="the protocol igmp">
+              from the provider and from your networks to the router, and from the provider to your networks
+            </MulticastFirewallNote>
+          )}
           <EntriesField
             legend="Interfaces"
             entryName="interface"
@@ -210,13 +213,13 @@ function InterfaceFields({ entry, change, isNew, names, submitted }: InterfaceFi
         <InterfaceField
           label="Interface"
           required={isNew}
-          disabled={!isNew}
+          locked={!isNew}
           placeholder={isUpstream ? 'eth0.8' : 'eth1'}
           value={entry.name}
           onChange={(name) => change({ name })}
           error={
             names.filter((other) => other.trim() === name && name).length > 1
-              ? 'Already in the list.'
+              ? 'Already in the list. Enter another one.'
               : name
                 ? existing.length > 0 && missingError(name, existing, 'interface')
                 : submitted && 'Enter an interface.'

@@ -1,5 +1,5 @@
 import { Group, Title } from '@mantine/core'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import BackLink from './BackLink'
@@ -9,9 +9,13 @@ import InfoTooltip from './InfoTooltip'
  * null until the header is on the page. */
 const ActionSlot = createContext<HTMLElement | null | undefined>(undefined)
 
+/** Sets the explanation of the open page, see AreaHelp. */
+const PageHelp = createContext<((help: string | undefined) => void) | undefined>(undefined)
+
 interface AreaLayoutProps {
   title: string
-  /** Only for what isn't obvious from the title and the tabs. */
+  /** Only for what isn't obvious from the title and the tabs. A page can show its
+   * own instead, see AreaHelp. */
   help?: string
   /** The page that lists this one, if it isn't in the menu itself. */
   back?: { to: string; label: string }
@@ -24,10 +28,15 @@ interface AreaLayoutProps {
  * into the header with AreaAction. */
 export default function AreaLayout({ title, help, back, tabs }: AreaLayoutProps) {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const [pageHelp, setPageHelp] = useState<string>()
+  const shownHelp = pageHelp ?? help
   const nav = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
 
-  // On a phone, the open tab can be outside of the visible part. Not with
+  const tabAddresses = tabs?.map(({ to }) => to).join()
+
+  // On a phone, the open tab can be outside of the visible part, also when other
+  // tabs are added later, such as Upgrades. Not with
   // scrollIntoView: the Tab key would continue from the open tab, past the
   // "Skip to content" link.
   useEffect(() => {
@@ -35,10 +44,10 @@ export default function AreaLayout({ title, help, back, tabs }: AreaLayoutProps)
     if (!nav.current || !tab) return
     const bar = nav.current.getBoundingClientRect()
     nav.current.scrollLeft += tab.left + tab.width / 2 - (bar.left + bar.width / 2)
-  }, [pathname])
+  }, [pathname, tabAddresses])
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-page px-4 py-8 sm:px-6">
       <header className="mb-4">
         {back && <BackLink {...back} />}
         <Group justify="space-between" gap="xs" mb="xs" mih={30}>
@@ -46,7 +55,7 @@ export default function AreaLayout({ title, help, back, tabs }: AreaLayoutProps)
             <Title order={1} size="h3">
               {title}
             </Title>
-            {help && <InfoTooltip text={help} />}
+            {shownHelp && <InfoTooltip text={shownHelp} />}
           </Group>
           <div ref={setSlot} />
         </Group>
@@ -78,7 +87,9 @@ export default function AreaLayout({ title, help, back, tabs }: AreaLayoutProps)
       </header>
 
       <ActionSlot value={slot}>
-        <Outlet />
+        <PageHelp value={setPageHelp}>
+          <Outlet />
+        </PageHelp>
       </ActionSlot>
     </div>
   )
@@ -90,4 +101,16 @@ export function AreaAction({ children }: { children: ReactNode }) {
   const slot = useContext(ActionSlot)
   if (slot === undefined) return children
   return slot && createPortal(children, slot)
+}
+
+/** The explanation of a page, behind the "i" icon at the title of its area. It
+ * replaces that of the area while the page is open. In place if the page has no
+ * area. */
+export function AreaHelp({ text }: { text: string }) {
+  const setHelp = useContext(PageHelp)
+  useLayoutEffect(() => {
+    setHelp?.(text)
+    return () => setHelp?.(undefined)
+  }, [setHelp, text])
+  return setHelp ? null : <InfoTooltip text={text} />
 }

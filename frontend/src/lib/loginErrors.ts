@@ -1,12 +1,13 @@
 import { ApiError } from './api'
 
-const TOO_MANY = 'Too many failed attempts. Please wait before trying again.'
+const TOO_MANY = 'Too many failed attempts. Wait before you try again.'
 
 // Distinct from "wrong credentials": the backend was reached, but it couldn't
 // reach VyOS's own API to verify them. Telling someone their password is
 // wrong when the real problem is VyOS being unreachable would send them down
 // the wrong troubleshooting path.
-const UNVERIFIABLE = "Unable to verify credentials right now — the router's API might be unreachable. Please try again shortly."
+const UNVERIFIABLE =
+  "The router doesn't answer, so the password can't be checked. Try again in a moment."
 
 /** The sentence for a refused or unverifiable password, or undefined for any
  * other error. The login page and the password dialog show the same. */

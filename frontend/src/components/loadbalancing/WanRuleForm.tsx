@@ -52,7 +52,7 @@ export default function WanRuleForm({ rule, rules, wanInterfaces, onClose }: Wan
 
   function interfaceError(name: string, submitted: boolean) {
     if (!name) return submitted && 'Enter an interface.'
-    if (interfaces.filter((other) => other.name.trim() === name).length > 1) return 'Already in the list.'
+    if (interfaces.filter((other) => other.name.trim() === name).length > 1) return 'Already in the list. Enter another one.'
     return missingError(name, wanInterfaces, 'WAN interface')
   }
 
@@ -83,7 +83,7 @@ export default function WanRuleForm({ rule, rules, wanInterfaces, onClose }: Wan
             <TextField
               label="Rule number"
               inputMode="numeric"
-              disabled={!!rule}
+              locked={!!rule}
               {...field('number')}
               error={!rule && ruleNumberError(values.number, rules, 9999)}
               hint={rule ? undefined : 'Rules are checked from the lowest to the highest number. The first match wins.'}
@@ -115,11 +115,11 @@ export default function WanRuleForm({ rule, rules, wanInterfaces, onClose }: Wan
             }
           >
             {(entry, change, isNew) => (
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField
                   label="Interface"
                   required={isNew}
-                  disabled={!isNew}
+                  locked={!isNew}
                   suggestions={wanInterfaces}
                   value={entry.name}
                   onChange={(name) => change({ name })}
@@ -183,7 +183,7 @@ function LimitFields(form: Omit<FormState<WanRule>, 'submitted'>) {
           hint="The rule then only matches packets up to the rate, or only those above it."
         />
         {values.limited && (
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Packets"
               inputMode="numeric"

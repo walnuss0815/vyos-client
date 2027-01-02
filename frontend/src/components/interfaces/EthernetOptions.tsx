@@ -101,7 +101,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
       {entries(flags).map(([key, texts]) => (
         <CheckField key={key} {...texts} {...interrupt(key)} />
       ))}
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         {entries(numbers).map(([key, texts]) => (
           <TextField
             key={key}
@@ -172,7 +172,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
       </OptionalFieldset>
 
       <OptionalFieldset legend="Ring buffers" empty={!values.ringRx && !values.ringTx}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Incoming packets"
             inputMode="numeric"

@@ -78,11 +78,11 @@ export default function Nat64RuleForm({ rule, rules, onClose }: Nat64RuleFormPro
                 {...field('description')}
                 error={descriptionError(values.description)}
               />
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
                   label="Rule number"
                   inputMode="numeric"
-                  disabled={!!rule}
+                  locked={!!rule}
                   value={ruleNumber}
                   onChange={setRuleNumber}
                   error={!rule && ruleNumberError(ruleNumber, rules)}

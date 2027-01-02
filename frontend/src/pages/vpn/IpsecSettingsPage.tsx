@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
@@ -148,11 +148,11 @@ function FloodFields(form: FormState<IpsecSettings>) {
   const MAX = 4294967295
 
   return (
-    <OptionalFieldset legend="Protection against floods" empty={all.every((value) => value === '')}>
-      <Text size="xs" c="dimmed" mb="xs">
-        Attackers can send many connection attempts that they never finish. These limits decide when the router gets
-        stricter. The defaults are fine for up to a few dozen clients.
-      </Text>
+    <OptionalFieldset
+      legend="Protection against floods"
+      help="Attackers can start many connections and never finish them. The defaults are fine for a few dozen clients."
+      empty={all.every((value) => value === '')}
+    >
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField
           label="Check senders from (unfinished attempts)"

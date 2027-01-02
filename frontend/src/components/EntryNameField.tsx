@@ -25,9 +25,9 @@ export default function EntryNameField({ names, value, isNew, submitted, check, 
     <TextField
       label="Name"
       required={isNew}
-      disabled={!isNew}
+      locked={!isNew}
       value={value}
-      error={name ? (isTwice ? 'Already in the list.' : isNew && check?.(name)) : submitted && 'Enter a name.'}
+      error={name ? (isTwice ? 'Already in the list. Enter another one.' : isNew && check?.(name)) : submitted && 'Enter a name.'}
       {...props}
     />
   )

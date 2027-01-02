@@ -116,7 +116,7 @@ describe('CAsPage', () => {
     await fill(field('Name'), 'a b')
     expect(field('Name')).toHaveAccessibleDescription(/^Use only letters/)
     await fill(field('Name'), 'root')
-    expect(field('Name')).toHaveAccessibleDescription('root already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('root already exists. Enter another one.')
     await fill(privateKey(), '-----BEGIN CERTIFICATE-----MIIB-----END CERTIFICATE-----')
     expect(privateKey()).toHaveAccessibleDescription(/^This is not a private key/)
     await fill(privateKey(), '-----BEGIN ENCRYPTED PRIVATE KEY-----MIIB-----END ENCRYPTED PRIVATE KEY-----')

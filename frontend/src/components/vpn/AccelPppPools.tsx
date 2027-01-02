@@ -44,7 +44,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
 
   function prefixesError(prefix: string, all: { prefix: string }[], submitted: boolean) {
     if (!prefix) return submitted && 'Enter a prefix.'
-    if (all.filter((other) => other.prefix.trim() === prefix).length > 1) return 'Already in the list.'
+    if (all.filter((other) => other.prefix.trim() === prefix).length > 1) return 'Already in the list. Enter another one.'
     return prefixError(prefix, true)
   }
 
@@ -150,7 +150,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
                       <TextField
                         label="Prefix"
                         required={isNew}
-                        disabled={!isNew}
+                        locked={!isNew}
                         placeholder="2001:db8:50::/48"
                         value={entry.prefix}
                         onChange={(prefix) => change({ prefix })}
@@ -180,7 +180,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
                       <TextField
                         label="Hand out from"
                         required={isNew}
-                        disabled={!isNew}
+                        locked={!isNew}
                         placeholder="2001:db8:100::/40"
                         value={entry.prefix}
                         onChange={(prefix) => change({ prefix })}

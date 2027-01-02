@@ -143,7 +143,7 @@ test('creates a file with which an OpenVPN client connects', async ({ page }) =>
     } else {
       // VyOS would leave the key out.
       await page.goto('/interfaces/openvpn')
-      await expect(clients.getByRole('button', { name: 'Add client settings' })).toBeVisible()
+      await expect(clients.getByRole('button', { name: 'Add client settings' }).first()).toBeVisible()
       await expect(button).toHaveCount(0)
     }
   } finally {

@@ -45,10 +45,10 @@ describe('InstantAction', () => {
     // The one in the footer, not the one in the corner.
     await userEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!)
     expect(dialog()).not.toBeInTheDocument()
-    expect(trigger()).toBeDisabled()
+    expect(trigger()).toHaveAttribute('aria-disabled', 'true')
 
     finish()
-    await waitFor(() => expect(trigger()).toBeEnabled())
+    await waitFor(() => expect(trigger()).not.toHaveAttribute('aria-disabled'))
   })
 
   it('shows the error and can be tried again', async () => {
@@ -59,4 +59,20 @@ describe('InstantAction', () => {
     await click('Delete')
     await waitFor(() => expect(dialog()).not.toBeInTheDocument())
   })
+})
+
+it('puts the focus on the field that it asks for', async () => {
+  renderWithProviders(
+    <InstantAction
+      run={vi.fn()}
+      title="Pull an image?"
+      confirmLabel="Pull"
+      hasField
+      trigger={({ onClick }) => <button onClick={onClick}>Pull image</button>}
+    >
+      <input aria-label="Image" data-autofocus />
+    </InstantAction>,
+  )
+  await click('Pull image')
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Image' })).toHaveFocus())
 })

@@ -9,7 +9,7 @@ export default function CommitMessages() {
 
   return (
     <div role="status" className="shrink-0 border-t border-warning-500/40 bg-surface-900">
-      <div className="mx-auto flex max-w-5xl items-start justify-between gap-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-page items-start justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="scroll-shadow max-h-[30dvh] min-w-0 overflow-y-auto">
           <Text size="sm" fw={500} c="yellow">
             Message from VyOS

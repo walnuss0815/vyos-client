@@ -1,4 +1,4 @@
-import { Badge, SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack, Text } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
@@ -66,7 +66,7 @@ export default function DhcpClassesPage() {
             ...(hasOptions ? [{ label: 'Boot file', render: ({ bootFile }: DhcpClass) => bootFile, mono: true }] : []),
             { label: 'Only for them', render: ({ name }) => usesOf(service, name).join(', ') },
           ]}
-          badges={({ disabled }) => disabled && <Badge color="gray">Disabled</Badge>}
+          isDisabled={({ disabled }) => disabled}
           form={(entry, onClose) => (
             <EntryDrawer
               noun={NOUN}

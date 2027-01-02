@@ -26,7 +26,7 @@ export function FirstUserFields({ user, onChange, path, submitted, hasField, nee
         required
         value={user.name}
         onChange={(name) => onChange({ ...user, name })}
-        error={(submitted && !name && 'Enter a name.') || (/\s/.test(name) && "Can't contain spaces.")}
+        error={(submitted && !name && 'Enter a name.') || (/\s/.test(name) && 'Leave out the spaces.')}
       />
       <UserPasswordField
         values={user}

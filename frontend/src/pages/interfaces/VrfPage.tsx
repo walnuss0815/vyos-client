@@ -169,7 +169,7 @@ function VrfForm({ vrf, vrfs, onClose }: VrfFormProps) {
     if (!isValidVyOSIdentifier(name)) return 'Use only letters, digits, - and _, starting with a letter or digit.'
     const existing = vrfs.find((vrf) => vrf.name === name)
     if (existing?.queued === 'deleted') return `Commit the deletion of VRF ${name} before you use the name again.`
-    if (existing) return `VRF ${name} already exists.`
+    if (existing) return `VRF ${name} already exists. Enter another one.`
   }
 
   function tableError() {
@@ -203,7 +203,7 @@ function VrfForm({ vrf, vrfs, onClose }: VrfFormProps) {
           <TextField
             label="Name"
             required={!vrf}
-            disabled={!!vrf}
+            locked={!!vrf}
             data-autofocus={vrf ? undefined : true}
             placeholder="red"
             value={values.name}
@@ -214,7 +214,7 @@ function VrfForm({ vrf, vrfs, onClose }: VrfFormProps) {
           <TextField
             label="Routing table ID"
             required={!vrf}
-            disabled={!!vrf}
+            locked={!!vrf}
             inputMode="numeric"
             placeholder="100"
             value={values.table}
@@ -231,7 +231,7 @@ function VrfForm({ vrf, vrfs, onClose }: VrfFormProps) {
           />
           <CheckField label="Disabled" value={values.disabled} onChange={(disabled) => update({ disabled })} />
           {values.disabled && !vrf?.disabled && (
-            <Alert color="yellow" py="xs">
+            <Alert color="red" py="xs">
               The interfaces of this VRF can then no longer reach each other or the router. If you reach the router
               through one of them, you lose access to this app. Use Safe apply for the commit.
             </Alert>

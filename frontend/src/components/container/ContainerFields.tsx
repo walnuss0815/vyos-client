@@ -64,7 +64,7 @@ export function NetworkFields({
           checked={shared}
           onChange={(e) => update('allowHostNetworks', e.target.checked)}
         />
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SelectField
             label="Network"
             required={!shared}
@@ -103,7 +103,7 @@ export function PortsField({ values, update, submitted }: ContainerFieldsProps) 
     >
       {(port, updatePort, isNew) => (
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <EntryNameField
               names={values.ports.map(({ id }) => id)}
               value={port.id}

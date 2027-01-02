@@ -186,6 +186,7 @@ function PullAction({ onPulled }: { onPulled: (name: string) => void }) {
     <InstantAction
       title="Pull image"
       confirmLabel="Pull"
+      hasField
       disabled={input.trim() === ''}
       run={pull}
       trigger={(props) => <Button {...props}>Pull image</Button>}
@@ -194,6 +195,7 @@ function PullAction({ onPulled }: { onPulled: (name: string) => void }) {
         <TextField
           label="Image"
           required
+          data-autofocus
           disabled={pulling}
           placeholder="docker.io/library/nginx:1.27"
           value={input}

@@ -9,6 +9,7 @@ import { queuedConfig } from '../lib/queuedRows'
 import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
 import { useUnqueuedInputStore } from '../store/unqueuedInput'
 import { fill, renderWithProviders } from '../test/testUtils'
+import EntriesField from './EntriesField'
 import ListField from './ListField'
 import SettingsForm from './SettingsForm'
 import TextField from './TextField'
@@ -160,4 +161,20 @@ describe('SettingsForm', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
     expect(describeEntry(usePendingChangesStore.getState().changes)).toEqual({ kind: 'new', text: 'NTP' })
   })
+})
+
+it('starts on the button of a list if that comes first', () => {
+  renderWithProviders(
+    <SettingsForm target="relay" saved={{}} committed={{}} toOps={() => []} onClose={() => {}}>
+      {() => (
+        <>
+          <EntriesField legend="Interfaces" entryName="interface" entries={[]} onChange={() => {}} blank={() => ({})}>
+            {() => null}
+          </EntriesField>
+          <input aria-label="Hops" />
+        </>
+      )}
+    </SettingsForm>,
+  )
+  expect(button('Add interface')).toHaveFocus()
 })

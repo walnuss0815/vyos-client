@@ -107,9 +107,9 @@ export default function PeerForm({
   }
 
   function nameError() {
-    if (/\s/.test(name)) return "Can't contain spaces."
-    if (/['"]/.test(name)) return "Can't contain quotes."
-    if (name.length > 100) return 'Too long, at most 100 characters.'
+    if (/\s/.test(name)) return 'Leave out the spaces.'
+    if (/['"]/.test(name)) return 'Leave out the quotes.'
+    if (name.length > 100) return 'Enter at most 100 characters.'
     return newNameError(name, peers)
   }
 
@@ -139,15 +139,15 @@ export default function PeerForm({
       {(submitted) => (
         <Stack gap="sm">
           {warning && (
-            <Alert color="yellow" py="xs">
+            <Alert color="red" py="xs">
               {warning}
             </Alert>
           )}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Name"
               required={!peer}
-              disabled={!!peer}
+              locked={!!peer}
               data-autofocus={peer ? undefined : true}
               placeholder="phone"
               value={values.name}
@@ -237,7 +237,7 @@ export default function PeerForm({
                   error={routerAddressError(submitted)}
                   hint="How the device reaches this router from the internet: a host name or the public address."
                 />
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <ListField
                     label="DNS servers"
                     placeholder="those of the device"
@@ -308,7 +308,7 @@ export default function PeerForm({
             legend="Connect from this router"
             empty={!values.endpoint && !values.port && !values.keepalive}
           >
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Address of the peer"
                 placeholder="branch.example.com"

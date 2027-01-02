@@ -17,7 +17,7 @@ export default function LoginFields({ values, update, submitted, path, usernameH
   const { username, password, isSet } = values
   const login = submitted ? loginErrors(values) : {}
   return (
-    <SimpleGrid cols={2} spacing="xs">
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
       <TextField
         label="User name"
         value={username}

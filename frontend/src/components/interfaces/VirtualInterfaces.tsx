@@ -221,7 +221,7 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
           target={target}
           notice={
             editWarning && (
-              <Alert color="yellow" py="xs">
+              <Alert color="red" py="xs">
                 {editWarning}
               </Alert>
             )

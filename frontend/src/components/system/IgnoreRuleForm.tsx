@@ -65,6 +65,7 @@ export default function IgnoreRuleForm({ family, rule, rules, onClose }: IgnoreR
     <FormDrawer
       title={rule ? `Edit ${name} ${number}` : `Add ${name}`}
       dirty={rule ? ops.length > 0 : values !== initial}
+      danger
       warning={
         ignoresEverything(values) &&
         'Without a condition, the router tracks nothing at all: NAT stops, rules for established connections no longer match, and you can lose access to this app.'
@@ -88,7 +89,7 @@ export default function IgnoreRuleForm({ family, rule, rules, onClose }: IgnoreR
             <TextField
               label="Rule number"
               inputMode="numeric"
-              disabled={!!rule}
+              locked={!!rule}
               value={ruleNumber}
               onChange={setRuleNumber}
               error={!rule && ruleNumberError(ruleNumber, rules)}
@@ -129,7 +130,7 @@ export default function IgnoreRuleForm({ family, rule, rules, onClose }: IgnoreR
                 <Alert color="yellow" py="xs">
                   VyOS accepts a MAC group here, but ignores it: the rule then matches all devices.
                 </Alert>
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <FirewallGroupField
                     type="mac-group"
                     label="Source MAC group"

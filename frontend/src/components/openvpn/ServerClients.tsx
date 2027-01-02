@@ -63,6 +63,8 @@ export default function ServerClients({ iface, clients, connections, warning }: 
     { label: 'Networks behind it', render: ({ subnets }) => subnets.join(', '), mono: true },
   ]
 
+  const addButton = <Button onClick={() => setForm({})}>Add client settings</Button>
+
   return (
     <Section
       title={`Clients of ${server}`}
@@ -70,7 +72,7 @@ export default function ServerClients({ iface, clients, connections, warning }: 
       action={
         <Group gap="xs">
           <ClientFile server={iface} onSaved={setSavedFile} />
-          <Button onClick={() => setForm({})}>Add client settings</Button>
+          {addButton}
         </Group>
       }
     >
@@ -105,6 +107,7 @@ export default function ServerClients({ iface, clients, connections, warning }: 
           </>
         )}
         empty="No clients yet."
+        emptyAction={addButton}
       />
 
       {form && (
@@ -123,7 +126,7 @@ export default function ServerClients({ iface, clients, connections, warning }: 
           {({ values, update }) => (
             <Stack gap="sm">
               {warning && (
-                <Alert color="yellow" py="xs">
+                <Alert color="red" py="xs">
                   {warning}
                 </Alert>
               )}

@@ -19,7 +19,7 @@ interface VrrpSettingsProps {
 /** The settings that all VRRP groups share. */
 export default function VrrpSettings({ settings, hasTrapNode }: VrrpSettingsProps) {
   return (
-    <SettingsForm target="VRRP" saved={settings} committed={settings.committed} toOps={(before, after) => vrrpSettingsToOps(before, after, hasTrapNode)}>
+    <SettingsForm target="VRRP" saved={settings} committed={settings.committed} toOps={(before, after) => vrrpSettingsToOps(before, after, hasTrapNode)} long>
       {(form) => {
         const { values, update, hasField } = form
         const field = fieldOf(form)
@@ -31,7 +31,7 @@ export default function VrrpSettings({ settings, hasTrapNode }: VrrpSettingsProp
               hint="Stops all VRRP groups and also the virtual servers. To stop a single group, disable that group."
             />
             <CheckField label="Send SNMP traps" {...field('snmpTraps')} />
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Startup delay (seconds)"
                 inputMode="numeric"

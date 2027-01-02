@@ -144,7 +144,7 @@ describe('a server that is on', () => {
   it('edits a user without the password', async () => {
     renderWithProviders(<L2tpPage />)
     await openDrawer('Edit L2TP user bob')
-    expect(field('User name')).toBeDisabled()
+    expect(field('User name')).toHaveAttribute('readonly')
     expect(field('Fixed address')).toHaveValue('')
     await check('Disabled')
     await fill(field('Upload (kbit/s)'), '1000')

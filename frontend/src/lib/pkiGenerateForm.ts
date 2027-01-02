@@ -39,7 +39,7 @@ export function signingProblem(
 
 export function commonNameError(input: string): string | undefined {
   // The limit counts bytes, so an umlaut counts twice.
-  if (new TextEncoder().encode(input.trim()).length > 64) return 'Too long, at most 64 characters.'
+  if (new TextEncoder().encode(input.trim()).length > 64) return 'Enter at most 64 characters.'
 }
 
 const LABEL = '[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?'

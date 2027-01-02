@@ -238,7 +238,7 @@ function TableForm({ table, tables, vrfOf, onQueued, onClose }: TableFormProps) 
     if (!number) return submitted && 'Enter a number.'
     const existing = tables.find((other) => other.number === number)
     if (existing?.queued === 'deleted') return `Commit the deletion of table ${number} before you add it again.`
-    if (existing) return `Table ${number} already exists.`
+    if (existing) return `Table ${number} already exists. Enter another one.`
     const vrf = vrfOf(number)
     return numberError(number, 1, 200) ?? (vrf && `This is the table of the VRF ${vrf}.`)
   }
@@ -264,7 +264,7 @@ function TableForm({ table, tables, vrfOf, onQueued, onClose }: TableFormProps) 
             label="Number"
             required={!table}
             data-autofocus={table ? undefined : true}
-            disabled={!!table}
+            locked={!!table}
             inputMode="numeric"
             placeholder="100"
             value={numberInput}
@@ -331,14 +331,16 @@ function RouteSection({
   const { label } = FAMILIES.find((f) => f.family === family)!
   const [form, setForm] = useState<{ route?: StaticRoute }>()
 
+  const addButton = (
+    <Button disabled={isDeleted} onClick={() => setForm({})}>
+      Add {label} route
+    </Button>
+  )
+
   return (
     <Section
       title={`${label} routes`}
-      action={
-        <Button disabled={isDeleted} onClick={() => setForm({})}>
-          Add {label} route
-        </Button>
-      }
+      action={addButton}
     >
       <DataTable
         rows={routes}
@@ -381,6 +383,7 @@ function RouteSection({
           )
         }}
         empty={`No ${label} static routes yet.`}
+        emptyAction={addButton}
       />
       {form && (
         <StaticRouteForm

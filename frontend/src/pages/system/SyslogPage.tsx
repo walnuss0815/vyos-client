@@ -168,11 +168,11 @@ interface RuleFieldsProps {
 
 function RuleFields({ value, onChange, isNew, error, autoFocus }: RuleFieldsProps) {
   return (
-    <SimpleGrid cols={2} spacing="xs">
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
       <SelectField
         label="Facility"
         required={isNew}
-        disabled={!isNew}
+        locked={!isNew}
         data-autofocus={(autoFocus && isNew) || undefined}
         options={SYSLOG_FACILITIES}
         empty="Choose a facility"
@@ -301,12 +301,12 @@ function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
     }
     const existing = hosts.find((other) => other.address === address)
     if (existing?.queued === 'deleted') return `Commit the deletion of ${address} before you add it again.`
-    if (existing) return `${address} already exists.`
+    if (existing) return `${address} already exists. Enter another one.`
   }
 
   function ruleError(facility: string, submitted: boolean) {
     if (!facility) return submitted && 'Choose a facility.'
-    return values.rules.filter((rule) => rule.facility === facility).length > 1 && 'Already in the list.'
+    return values.rules.filter((rule) => rule.facility === facility).length > 1 && 'Already in the list. Enter another one.'
   }
 
   return (
@@ -322,13 +322,13 @@ function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
             label="Address"
             required={!host}
             data-autofocus={host ? undefined : true}
-            disabled={!!host}
+            locked={!!host}
             placeholder="192.0.2.20"
             value={addressInput}
             onChange={setAddressInput}
             error={!host && (submitted || address) && addressError()}
           />
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SelectField
               label="Protocol"
               data-autofocus={host ? true : undefined}
@@ -408,7 +408,7 @@ function RemoteOptions({ values, onChange, hasField, errors }: RemoteOptionsProp
                 value={authMode === 'anon' ? '' : authMode}
                 hint="certvalid needs a certificate of the CA below. name and fingerprint also look at whose certificate it is. Without a check, somebody else can pretend to be the server."
               />
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField
                   label="CA"
                   placeholder="none"
@@ -442,7 +442,7 @@ function RemoteOptions({ values, onChange, hasField, errors }: RemoteOptionsProp
         empty={sourceAddress === '' && vrf === '' && !includeTimezone && !octetCounted}
       >
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Source address"
               placeholder="automatic"

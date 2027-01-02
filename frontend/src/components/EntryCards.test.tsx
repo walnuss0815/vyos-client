@@ -25,6 +25,7 @@ function renderCards(entries: Queued<List>[], hideEmpty?: boolean) {
       hideEmpty={hideEmpty}
       table={(list) => <p>table of {list.name}</p>}
       empty="No lists yet."
+      emptyAction={<button>Add list</button>}
     />,
   )
 }
@@ -77,7 +78,8 @@ it('can leave out empty tables', () => {
   expect(screen.getByRole('button', { name: 'Add rule to B' })).toBeInTheDocument()
 })
 
-it('says that there are no entries', () => {
+it('says that there are no entries, and offers to add one', () => {
   renderCards([])
   expect(screen.getByText('No lists yet.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add list' })).toBeInTheDocument()
 })

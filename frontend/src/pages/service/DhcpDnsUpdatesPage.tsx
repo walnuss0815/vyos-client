@@ -139,7 +139,7 @@ function ZoneList({ kind, title, help, placeholder, rows, keyNames }: ZoneListPr
             nameLabel="Zone"
             namePlaceholder={placeholder}
             checkName={(name) =>
-              domainError(name) ?? (rows.some((row) => row.name === zoneName(name)) ? `${name} already exists.` : undefined)
+              domainError(name) ?? (rows.some((row) => row.name === zoneName(name)) ? `${name} already exists. Enter another one.` : undefined)
             }
             onClose={onClose}
           >
@@ -177,7 +177,7 @@ function ZoneFields({ keyNames, ...form }: FormState<DnsZone> & { keyNames: stri
         blank={() => blankDnsZoneServer(values.servers)}
       >
         {({ address, port }, change) => (
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Address"
               required

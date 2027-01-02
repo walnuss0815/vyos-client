@@ -171,7 +171,7 @@ test.describe('with VPP', () => {
       }
       await queueDrawer(drawer)
       const section = page.getByRole('region', { name: type === 'IP' ? 'Interfaces with IP ACLs' : 'Interfaces with a MAC ACL' })
-      await section.getByRole('button', { name: 'Add interface' }).click()
+      await section.getByRole('button', { name: 'Add interface' }).first().click()
       drawer = page.getByRole('dialog')
       await choose(drawer, 'Interface', type === 'IP' ? 'eth1.10' : 'eth1')
       if (type === 'IP') await addToList(drawer, 'ACLs for incoming traffic', 'e2e-IP')

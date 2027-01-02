@@ -43,7 +43,7 @@ function TftpForm({ config, onClose }: { config: QueuedNode<TFTPServerConfig>; o
     >
       {({ values, update, submitted }) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Directory"
               required
@@ -83,17 +83,17 @@ function TftpForm({ config, onClose }: { config: QueuedNode<TFTPServerConfig>; o
             {({ address, vrf }, updateEntry, isNew) => {
               const isTwice = values.listenAddresses.filter((other) => other.address.trim() === address.trim()).length > 1
               return (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <TextField
                     label="Address"
                     required={isNew}
-                    disabled={!isNew}
+                    locked={!isNew}
                     placeholder="192.0.2.1"
                     value={address}
                     onChange={(address) => updateEntry({ address })}
                     error={
                       address.trim()
-                        ? (ipAddressError(address) ?? (isTwice && 'Already in the list.'))
+                        ? (ipAddressError(address) ?? (isTwice && 'Already in the list. Enter another one.'))
                         : submitted && 'Enter an address.'
                     }
                   />

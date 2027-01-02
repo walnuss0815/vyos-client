@@ -246,13 +246,13 @@ describe('ContainersPage', () => {
   it('does not lose half an entry', async () => {
     await openForm()
     await fill(field('Name'), 'web')
-    expect(field('Name')).toHaveAccessibleDescription('web already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('web already exists. Enter another one.')
     await click('Add port')
     await click('Add port')
     for (const name of ['port 1', 'port 2']) await fill(entry(name).getByRole('textbox', { name: 'Name' }), 'http')
     await click('Add variable')
     await click('Queue changes')
-    expect(entry('port 1').getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription('Already in the list.')
+    expect(entry('port 1').getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription('Already in the list. Enter another one.')
     expect(entry('port 2').getByRole('textbox', { name: 'Port on the router' })).toHaveAccessibleDescription('Enter a port.')
     expect(entry('variable 1').getByRole('textbox', { name: 'Value' })).toHaveAccessibleDescription('Enter a value.')
 
@@ -304,5 +304,17 @@ describe('ContainersPage', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(/^.*This app runs in this container\. After the commit/)
     await click('Cancel')
     expect(queuedOps()).toHaveLength(1)
+  })
+
+  it('asks before it disables its own container', async () => {
+    runIn('web')
+    renderWithProviders(<ContainersPage />)
+    await screen.findByText('This app')
+    await click('Enable container db')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('db', 'disable') }])
+    await click('Disable container web')
+    expect(screen.getByRole('dialog', { name: 'Disable container web?' })).toHaveTextContent(/you can no longer reach the app/)
+    await click('Disable')
+    expect(queuedOps().at(-1)).toEqual({ op: 'set', path: path('web', 'disable') })
   })
 })

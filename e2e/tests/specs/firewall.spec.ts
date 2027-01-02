@@ -233,7 +233,7 @@ test('shows how often a rule of the input ruleset was hit', async ({ page }) => 
   await commitPendingChanges(page)
 
   await page.getByRole('button', { name: 'Show hits' }).click()
-  await expect(page.getByText(/^Counted since the last firewall change/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Counted since the last firewall change/ })).toBeVisible()
   const hits = (row: string) => tableRow(page, row).getByRole('cell').nth(7)
   await expect(hits('E2E everything')).toHaveText(/^[1-9][\d,]* \([\d.]+\s[KM]?B\)$/)
   await expect(hits('E2E disabled')).toHaveText('')

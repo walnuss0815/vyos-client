@@ -163,7 +163,7 @@ function DeviceForm({ name, device, devices, interfaces, onClose }: DeviceFormPr
           <TextField
             label="MAC address"
             required={!device}
-            disabled={!!device}
+            locked={!!device}
             data-autofocus={device ? undefined : true}
             placeholder="02:00:00:12:34:56"
             {...field('mac')}
@@ -172,7 +172,7 @@ function DeviceForm({ name, device, devices, interfaces, onClose }: DeviceFormPr
           <SelectField
             label="Interface"
             required={!device}
-            disabled={!!device}
+            locked={!!device}
             options={interfaces}
             empty="Choose an interface"
             {...field('interfaceName')}
@@ -193,7 +193,7 @@ function DeviceForm({ name, device, devices, interfaces, onClose }: DeviceFormPr
             error={ipAddressError(address, 'IPv4')}
           />
           <Fieldset legend="Speed limit">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Upload (kbit/s)"
                 inputMode="numeric"

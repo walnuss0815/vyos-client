@@ -18,7 +18,7 @@ import type { PolicyRule } from '../../lib/policyParse'
 
 const columns: Column<PolicyListRuleValues>[] = [{ label: 'Expression', render: (rule) => rule.regex, mono: true }]
 
-const noSpaces = (name: string) => (/\s/.test(name) ? "Can't contain spaces." : undefined)
+const noSpaces = (name: string) => (/\s/.test(name) ? 'Leave out the spaces.' : undefined)
 const simpleName = (name: string) =>
   /^[-_a-zA-Z0-9]+$/.test(name) ? undefined : 'Use only letters, digits, - and _.'
 

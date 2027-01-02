@@ -82,7 +82,7 @@ describe('ZonesPage', () => {
     expect(field('Name')).toHaveAccessibleDescription('Enter a name.')
     expect(choice('Interfaces')).toHaveAccessibleDescription('Enter an interface.')
     await fill(field('Name'), 'LAN')
-    expect(field('Name')).toHaveAccessibleDescription('LAN already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('LAN already exists. Enter another one.')
     await fill(field('Name'), 'a b')
     expect(field('Name')).toHaveAccessibleDescription(/^Use only letters/)
     await userEvent.type(choice('Interfaces'), 'eth1{Enter}')
@@ -118,8 +118,8 @@ describe('ZonesPage', () => {
 
   it('changes a zone and unsets its default action', async () => {
     await open('Edit zone LAN')
-    expect(field('Name')).toBeDisabled()
-    expect(choice('From zone')).toBeDisabled()
+    expect(field('Name')).toHaveAttribute('readonly')
+    expect(choice('From zone')).toHaveAttribute('readonly')
     await fill(field('Description'), 'Office')
     await click('Remove eth1')
     await userEvent.selectOptions(choice('Default action'), '')

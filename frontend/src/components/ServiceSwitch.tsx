@@ -3,12 +3,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { Queued } from '../lib/queuedRows'
 import { queueChanges, toggleDeletion } from '../store/pendingChanges'
+import InfoTooltip from './InfoTooltip'
 import Modal from './Modal'
 import QueuedBadge from './QueuedBadge'
 
 interface ServiceSwitchProps {
   /** Such as "mDNS repeater". */
   name: string
+  /** A short explanation behind an "i" icon next to the name, if the page has
+   * several services. Otherwise, it belongs into AreaHelp. */
+  help?: string
   /** The full config path of the service's own node. */
   path: string[]
   /** From queuedConfig's `node`. Can only be paused if it has `disabled`,
@@ -19,6 +23,8 @@ interface ServiceSwitchProps {
   start?: (onClose: () => void) => ReactNode
   /** What else stops working without the service, such as access to this app. */
   warning?: string
+  /** What else to know before removing it, if it is no reason for a warning. */
+  note?: string
   /** What to show below while the service is on or paused. */
   children?: ReactNode
 }
@@ -26,7 +32,16 @@ interface ServiceSwitchProps {
 /** Shows whether a service is on, and switches it on, pauses or removes it.
  * On a page with several, the last word of the `path` after a # in the address
  * scrolls to this one. */
-export default function ServiceSwitch({ name, path, service, start, warning, children }: ServiceSwitchProps) {
+export default function ServiceSwitch({
+  name,
+  help,
+  path,
+  service,
+  start,
+  warning,
+  note,
+  children,
+}: ServiceSwitchProps) {
   const [starting, setStarting] = useState(false)
   const [asking, setAsking] = useState(false)
 
@@ -38,11 +53,27 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
   }, [isTarget])
 
   const { enabled, disabled, queued } = service
+
+  // The button that was used can be gone then, such as Switch on.
+  const used = useRef(false)
+  useEffect(() => {
+    const isLost = [document.body, document.getElementById('content')].includes(document.activeElement as HTMLElement)
+    if (used.current && isLost) panel.current?.querySelector('button')?.focus()
+    used.current = false
+  }, [enabled, queued])
   const disablePath = [...path, 'disable']
 
   function onSwitchOn() {
+    used.current = true
     if (start) setStarting(true)
     else queueChanges([{ op: 'set', path }], { kind: 'new', text: name })
+  }
+
+  /** Removes it, or restores it. */
+  function onToggle() {
+    used.current = true
+    setAsking(false)
+    toggleDeletion(queued, path, name)
   }
 
   return (
@@ -53,6 +84,7 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
             <Text size="sm" fw={600}>
               {name}
             </Text>
+            {help && <InfoTooltip text={help} />}
             <ServiceState enabled={enabled} paused={disabled} />
             {queued && <QueuedBadge kind={queued} />}
           </Group>
@@ -72,7 +104,7 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
               </Button>
             )}
             {enabled && (
-              <Button variant="subtle" color="red" aria-label={`Remove ${name}`} onClick={() => setAsking(true)}>
+              <Button variant="default" aria-label={`Remove ${name}`} onClick={() => setAsking(true)}>
                 Remove
               </Button>
             )}
@@ -80,7 +112,7 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
               <Button
                 variant="default"
                 aria-label={`Restore ${name}`}
-                onClick={() => toggleDeletion(queued, path, name)}
+                onClick={onToggle}
               >
                 Restore
               </Button>
@@ -107,10 +139,7 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
               </Button>
               <Button
                 color="red"
-                onClick={() => {
-                  setAsking(false)
-                  toggleDeletion(queued, path, name)
-                }}
+                onClick={onToggle}
               >
                 Remove
               </Button>
@@ -125,6 +154,7 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
                 : 'All its settings will be deleted with the next commit.'}
               {disabled === false && ' To keep them, pause it instead.'}
             </span>
+            {note && <span>{note}</span>}
           </Stack>
         </Modal>
       )}

@@ -54,7 +54,7 @@ export default function ContainerPage() {
     (tree) => parseContainers(tree).find((row) => row.name === name) ?? { name, ...blankContainerDefinition() },
     path,
   )
-  const { ownName, deleteWarning } = useOwnContainer()
+  const { ownName, lossWarning } = useOwnContainer()
   const isOwn = name === ownName
   const { stateOf, isError: isStateError } = useContainerStates()
   const state = stateOf(name)
@@ -68,7 +68,7 @@ export default function ContainerPage() {
         name={name}
         row={container}
         path={path}
-        warning={deleteWarning(name)}
+        warning={lossWarning(name)}
         badges={
           <>
             {state && <ContainerStateBadge state={state} />}
@@ -182,7 +182,7 @@ function MacField({ values, update }: ContainerFieldsProps) {
 
 /** VyOS writes these texts into a file in which quotes have a meaning. */
 function commandError(text: string) {
-  if (/["']/.test(text)) return "Can't contain quotes. Write &quot; for a double and &apos; for a single one."
+  if (/["']/.test(text)) return 'Leave out the quotes. Write &quot; for a double and &apos; for a single one.'
   if (/[^ -~]/.test(text)) return 'Use only letters without accents, digits and signs.'
 }
 
@@ -317,7 +317,7 @@ function HealthCheckFields(form: ContainerFieldsProps) {
           label="Check command"
           placeholder="from the image"
           {...field('healthCommand')}
-          error={healthCommand.includes("'") && "Can't contain a single quote (')."}
+          error={healthCommand.includes("'") && "Leave out the single quote (')."}
           hint="Runs in the container and has to succeed. If this whole group is empty, nothing is checked, even if the image has a command for it."
         />
         <TextField

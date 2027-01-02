@@ -197,7 +197,7 @@ describe('BridgePage', () => {
   it.each([
     ['', 'Enter an interface.'],
     ['lo', "The loopback interface can't be a member."],
-    ['eth2', 'Already in the list.'],
+    ['eth2', 'Already in the list. Enter another one.'],
   ])('rejects the member "%s"', async (name, error) => {
     await open('Edit bridge br0')
     await click('Add member')

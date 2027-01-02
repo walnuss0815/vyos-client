@@ -41,9 +41,9 @@ export function neighborNameError(input: string): string | undefined {
 }
 
 export function peerPasswordError(password: string): string | undefined {
-  if (/\s/.test(password)) return "Can't contain spaces."
+  if (/\s/.test(password)) return 'Leave out the spaces.'
   // VyOS rejects it anywhere in the configuration of its routing service.
-  return password.includes('!!') ? 'Can\'t contain "!!".' : quotesError(password)
+  return password.includes('!!') ? 'Leave out the !!.' : quotesError(password)
 }
 
 /** The routing service only gets both times together. */

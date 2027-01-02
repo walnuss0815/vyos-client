@@ -1,5 +1,5 @@
 import { TunnelFields, TunnelOptions } from '../../components/interfaces/TunnelFields'
-import { TunnelStateNote, UnencryptedIntro } from '../../components/interfaces/TunnelNotes'
+import { TunnelStateNote, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import { TUNNEL_ADDRESS_HINT } from '../../lib/interfaceConfigForm'
 import { largestMtu, tunnelFormat, type TunnelValues } from '../../lib/tunnelForm'
@@ -25,7 +25,7 @@ const TUNNEL: VirtualInterfaceType<TunnelValues> = {
 export default function TunnelsPage() {
   return (
     <>
-      <UnencryptedIntro />
+      <UnencryptedWarning />
       <VirtualInterfaces
         type={TUNNEL}
         columns={[

@@ -188,7 +188,7 @@ function ServerForm({ server, servers, ptp, onClose }: ServerFormProps) {
           <TextField
             label="Server"
             required={!server}
-            disabled={!!server}
+            locked={!!server}
             data-autofocus={server ? undefined : true}
             placeholder="0.pool.ntp.org"
             value={nameInput}
@@ -358,7 +358,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                       <SuggestField
                         label="Interface"
-                        disabled={!isNew}
+                        locked={!isNew}
                         suggestions={['all', ...interfaceNames]}
                         value={entry.interface}
                         onChange={(name) => change({ interface: name })}
@@ -366,7 +366,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                           (submitted && !entry.interface.trim() && 'Enter an interface or all.') ||
                           (values.timestamping.filter((other) => other.interface.trim() === entry.interface.trim())
                             .length > 1 &&
-                            'Already in the list.')
+                            'Already in the list. Enter another one.')
                         }
                       />
                       <SelectField

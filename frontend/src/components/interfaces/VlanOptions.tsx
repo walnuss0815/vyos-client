@@ -20,7 +20,7 @@ export default function VlanOptions(props: TypeFieldsProps<VlanValues>) {
       <CommonOptions {...props} />
       {type === 'vif' && (
         <OptionalFieldset legend="VLAN priorities (QoS)" empty={!ingressQos && !egressQos}>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Incoming"
               placeholder="0:1 1:6"

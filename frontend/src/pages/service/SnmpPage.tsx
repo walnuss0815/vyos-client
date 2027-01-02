@@ -109,7 +109,7 @@ function SnmpSettings({ config }: { config: QueuedNode<SnmpConfig> }) {
               blank={() => ({ address: '', port: '' })}
             >
               {({ address, port }, change, isNew) => (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <EntryNameField
                     label="Address"
                     names={listenAddresses.map((entry) => entry.address)}
@@ -170,7 +170,7 @@ function SnmpSettings({ config }: { config: QueuedNode<SnmpConfig> }) {
                         path={[...snmpTrapTargetPath(address.trim()), 'community']}
                         error={
                           community?.includes("'")
-                            ? "Can't contain a single quote (')."
+                            ? "Leave out the single quote (')."
                             : submitted && !hasCommunity && !community?.trim() && 'Enter the community of the target.'
                         }
                       />
@@ -353,7 +353,7 @@ function CommunityForm({ community, title, communities, onClose }: CommunityForm
     if (!/^[A-Za-z0-9\-_!@*#]{0,100}$/.test(name)) return 'Use only letters, digits and - _ ! @ * #.'
     // The other errors of newNameError contain the name.
     const error = newNameError(name, communities)
-    return name && error ? 'This community already exists, or its deletion is not committed yet.' : error
+    return name && error ? 'This community already exists, or its deletion is not committed yet. Enter another one.' : error
   }
 
   return (

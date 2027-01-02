@@ -63,6 +63,7 @@ export default function BgpEvpnForm({ root, evpn }: BgpEvpnFormProps) {
       saved={evpn}
       committed={evpn.committed}
       toOps={(before, after) => bgpEvpnToOps(root, before, after)}
+      long
     >
       {(form) => {
         const { values, submitted, update } = form
@@ -235,7 +236,7 @@ export default function BgpEvpnForm({ root, evpn }: BgpEvpnFormProps) {
 
             {!vrf && announcesRoutes(values) && <VrfRoutes {...form} />}
             {stopsAnnouncing(evpn.committed, values) && (
-              <Alert color="yellow" py="xs">
+              <Alert color="red" py="xs">
                 After the commit, other routers no longer get networks from here with EVPN, and their routes to them are
                 gone{advice}
               </Alert>

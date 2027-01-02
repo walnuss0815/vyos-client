@@ -266,7 +266,7 @@ export function BackupRouteSettings({ values, update, submitted }: Form) {
                     label="Order"
                     required={isNew}
                     inputMode="numeric"
-                    disabled={!isNew}
+                    locked={!isNew}
                     value={rule.index}
                     onChange={(index) => change({ index })}
                     error={errors.index ?? (submitted && !rule.index.trim() && 'Enter a number.')}
@@ -277,7 +277,7 @@ export function BackupRouteSettings({ values, update, submitted }: Form) {
                     options={Object.keys(RULES)}
                     labels={RULES}
                     empty="Choose one"
-                    disabled={!isNew}
+                    locked={!isNew}
                     value={rule.type}
                     onChange={(type) => change({ type })}
                     error={errors.type ?? (submitted && !rule.type && 'Choose one.')}

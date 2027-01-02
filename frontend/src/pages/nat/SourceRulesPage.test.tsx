@@ -149,7 +149,7 @@ describe('the hits', () => {
     )
     const { queryClient } = renderWithProviders(<SourceRulesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Show hits' }))
-    expect(await screen.findByText(/^Counted since the last firewall or NAT change/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Counted since the last firewall or NAT change/ })).toBeInTheDocument()
     expect(cells().map((row) => row[7])).toEqual(['', '1,204 (70.55\u00a0KB)'])
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete source NAT rule 100' }))
@@ -197,7 +197,7 @@ describe('a new rule', () => {
   it('needs a free number and a translation', async () => {
     await openForm('Add rule')
     await fill(field('Rule number'), '100')
-    expect(screen.getByText('Rule 100 already exists.')).toBeInTheDocument()
+    expect(screen.getByText('Rule 100 already exists. Enter another one.')).toBeInTheDocument()
 
     await queueForm()
     expect(screen.getByText('Enter an address or a port.')).toBeInTheDocument()
@@ -238,7 +238,7 @@ describe('a new rule', () => {
 describe('editing', () => {
   it('queues only what was changed', async () => {
     await openForm('Edit source NAT rule 100')
-    expect(field('Rule number')).toBeDisabled()
+    expect(field('Rule number')).toHaveAttribute('readonly')
     await fill(field('Description'), 'Everyone to WAN')
     await queueForm()
 

@@ -122,7 +122,7 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
   const warnings = useConnectionWarnings(data?.data)
   const editWarning = (name: string) =>
     warnings.edit(name) && (
-      <Alert color="yellow" py="xs">
+      <Alert color="red" py="xs">
         {warnings.edit(name)}
       </Alert>
     )
@@ -141,7 +141,7 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
       .join(' ')
   }
 
-  const addButton = prefix && <Button onClick={() => setForm({})}>Add {kind}</Button>
+  const addButton = prefix ? <Button onClick={() => setForm({})}>Add {kind}</Button> : undefined
   const target = (name: string) => `${kind} ${name}`
 
   return (
@@ -238,6 +238,7 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
             </>
           )}
           empty={isPort ? `No ${kind}s found on this router.` : `No ${kind}s yet.`}
+          emptyAction={addButton}
         />
       </LoadState>
 

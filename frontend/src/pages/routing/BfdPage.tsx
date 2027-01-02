@@ -1,4 +1,4 @@
-import { Anchor, Badge, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import EntryDrawer from '../../components/EntryDrawer'
@@ -80,7 +80,8 @@ export default function BfdPage() {
             { label: 'Loss noticed after', render: (profile) => milliseconds(bfdDetectionTime(profile)) },
             { label: 'Options', render: describeOptions },
           ]}
-          badges={({ shutdown }) => shutdown && <Badge color="gray">Disabled</Badge>}
+          isDisabled={({ shutdown }) => shutdown}
+          disableOption="shutdown"
           warning={({ name }) => uses.warning((config) => bfdProfileUses(config, name))}
           loading={uses.loading}
           form={(profile, onClose) => <ProfileForm profile={profile} profiles={profiles} onClose={onClose} />}
@@ -102,7 +103,8 @@ export default function BfdPage() {
             },
             { label: 'Options', render: describeOptions },
           ]}
-          badges={({ shutdown }) => shutdown && <Badge color="gray">Disabled</Badge>}
+          isDisabled={({ shutdown }) => shutdown}
+          disableOption="shutdown"
           form={(peer, onClose) => <PeerForm peer={peer} peers={peers} profiles={profiles} onClose={onClose} />}
         />
       </LoadState>

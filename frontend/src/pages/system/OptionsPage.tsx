@@ -308,7 +308,7 @@ function ConsoleFields({ values, update, submitted, hasField }: Form) {
       >
         {(device, change, isNew) => (
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <EntryNameField
                 label="Port"
                 names={consoleDevices.map((other) => other.name)}
@@ -347,7 +347,7 @@ function ConsoleFields({ values, update, submitted, hasField }: Form) {
         change ends the sessions there.
       </Text>
       <CheckField label="Switch the screen off after 15 minutes" {...field('consolePowersave')} />
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Display"
           options={LCD_MODELS}
@@ -574,7 +574,7 @@ function SysctlFields({ values, update, submitted }: Form) {
         submitted={submitted}
         path={['system', 'sysctl', 'parameter']}
         example={{ name: 'net.ipv4.tcp_mtu_probing', value: '1' }}
-        checkName={(name) => /\s/.test(name) && "Can't contain spaces."}
+        checkName={(name) => /\s/.test(name) && 'Leave out the spaces.'}
       />
     </OptionGroup>
   )

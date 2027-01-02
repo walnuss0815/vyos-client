@@ -41,7 +41,7 @@ export default function RouteMapChangeGroups({ names, ...form }: RouteMapGroupsP
         empty={areEmpty('setNextHop', 'setNextHop6', 'setNextHop6Local', 'setNextHop6Peer', 'setNextHop6PreferGlobal')}
       >
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SuggestField
               label="Set IPv4 next hop"
               placeholder="unchanged"
@@ -154,7 +154,7 @@ export default function RouteMapChangeGroups({ names, ...form }: RouteMapGroupsP
         legend="Change how this router uses the route"
         empty={areEmpty('setSource', 'setDistance', 'setTable')}
       >
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SuggestField
             label="Set source address"
             placeholder="unchanged"
@@ -193,7 +193,7 @@ export default function RouteMapChangeGroups({ names, ...form }: RouteMapGroupsP
         )}
       >
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Repeat the last AS"
               inputMode="numeric"
@@ -237,7 +237,7 @@ export default function RouteMapChangeGroups({ names, ...form }: RouteMapGroupsP
         empty={areEmpty('setEvpnGateway4', 'setEvpnGateway6', 'setVpnOverGre')}
       >
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Set EVPN gateway (IPv4)"
               placeholder="unchanged"

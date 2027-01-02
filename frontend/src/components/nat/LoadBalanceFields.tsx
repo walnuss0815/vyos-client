@@ -28,7 +28,7 @@ export default function LoadBalanceFields({ side, backends, hash, onChange, subm
 
   function addressError(address: string, index: number) {
     if (!address.trim()) return submitted && 'Enter an address.'
-    if (backends.findIndex((other) => other.address.trim() === address.trim()) < index) return 'Already in the list.'
+    if (backends.findIndex((other) => other.address.trim() === address.trim()) < index) return 'Already in the list. Enter another one.'
     return ipAddressError(address, 'IPv4')
   }
 
@@ -62,11 +62,11 @@ export default function LoadBalanceFields({ side, backends, hash, onChange, subm
           {(backend, update, isNew) => {
             const index = backends.indexOf(backend)
             return (
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
                   label="Address"
                   required
-                  disabled={!isNew}
+                  locked={!isNew}
                   placeholder={isSource ? '203.0.113.10' : '192.168.1.10'}
                   value={backend.address}
                   onChange={(address) => update({ address })}

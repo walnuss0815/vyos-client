@@ -139,7 +139,7 @@ function DomainForm({ domain, domains, onClose }: DomainFormProps) {
           <TextField
             label="Domain"
             required={!domain}
-            disabled={!!domain}
+            locked={!!domain}
             data-autofocus={domain ? undefined : true}
             placeholder="corp.example.com"
             value={nameInput}
@@ -193,7 +193,7 @@ function NameServersField({ entries, onChange, submitted, error }: NameServersFi
       error={error}
     >
       {({ address, port }, change, isNew) => (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <EntryNameField
             label="Address"
             names={entries.map((entry) => entry.address)}

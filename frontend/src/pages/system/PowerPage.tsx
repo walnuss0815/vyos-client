@@ -249,6 +249,7 @@ function PoweroffCard() {
             title="Power off the router?"
             confirmLabel="Power off now"
             danger
+            hasField
             disabled={hostname === '' || typed !== hostname}
             run={async () => {
               await poweroffSystem()
@@ -275,6 +276,7 @@ function PoweroffCard() {
               <UnsavedWarning />
               <TextField
                 label="Host name of the router"
+                data-autofocus
                 description={hostname ? `Enter ${hostname} to confirm.` : 'The host name could not be loaded.'}
                 value={typed}
                 onChange={setTyped}

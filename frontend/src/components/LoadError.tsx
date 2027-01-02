@@ -1,6 +1,7 @@
-import { Alert, Button, Group } from '@mantine/core'
+import { Alert, Group } from '@mantine/core'
 import { type Query, useIsFetching, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import BusyButton from './BusyButton'
 
 const failedQueries = {
   type: 'active' as const,
@@ -17,9 +18,9 @@ export default function LoadError({ children }: { children: ReactNode }) {
     <Alert color="red" mb="md" py="xs">
       <Group justify="space-between" gap="xs">
         <span>{children}</span>
-        <Button variant="default" onClick={() => queryClient.refetchQueries(failedQueries)} disabled={refetching}>
+        <BusyButton variant="default" onClick={() => queryClient.refetchQueries(failedQueries)} loading={refetching}>
           Try again
-        </Button>
+        </BusyButton>
       </Group>
     </Alert>
   )

@@ -85,12 +85,12 @@ export default function MulticastRoutes() {
                     <SuggestField
                       label="Router or interface"
                       // A new route starts with an empty way.
-                      disabled={!!route && !isNew}
+                      locked={!!route && !isNew}
                       placeholder="192.0.2.1 or wg0"
                       suggestions={interfaceNames}
                       value={way.via}
                       onChange={(value) => change({ via: value })}
-                      error={via ? isRepeated && 'Already in the list.' : submitted && 'Fill this in, or remove the entry.'}
+                      error={via ? isRepeated && 'Already in the list. Enter another one.' : submitted && 'Fill this in, or remove the entry.'}
                       hint="The IPv4 address of the next router, or an interface."
                     />
                     <TextField

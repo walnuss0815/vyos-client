@@ -127,7 +127,7 @@ describe('BondingPage', () => {
 
   it.each([
     ['', 'Enter a name.'],
-    ['bond0', 'bond0 already exists.'],
+    ['bond0', 'bond0 already exists. Enter another one.'],
     ['uplink', 'Use "bond" and a number, like bond0.'],
   ])('rejects the name "%s" and asks for a member', async (name, error) => {
     await open('Add bond')

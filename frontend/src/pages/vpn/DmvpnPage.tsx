@@ -112,6 +112,7 @@ export default function DmvpnPage() {
           noun="tunnel"
           area="DMVPN"
           rows={tunnels}
+          empty="No tunnels yet. First add a GRE tunnel without a remote address under Interfaces > Tunnels."
           path={deletePath}
           columns={columns}
           badges={(tunnel) =>
@@ -150,7 +151,8 @@ export default function DmvpnPage() {
           rows={profiles}
           path={(name) => profilePath(name)}
           columns={profileColumns}
-          badges={(profile) => profile.disabled && <Badge color="gray">Disabled</Badge>}
+          isDisabled={(profile) => profile.disabled}
+          disableWarning={({ tunnels }) => (tunnels.length > 0 ? noEncryption(tunnels) : undefined)}
           warning={({ tunnels, disabled }) =>
             tunnels.length > 0 && !disabled ? noEncryption(tunnels) : undefined
           }

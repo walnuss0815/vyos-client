@@ -265,9 +265,9 @@ function EntryInterfaceField({ names, value, isNew, submitted, ...props }: Entry
     <InterfaceField
       label="Interface"
       required={isNew}
-      disabled={!isNew}
+      locked={!isNew}
       value={value}
-      error={isNew && (name ? isTwice && 'Already in the list.' : submitted && 'Enter an interface.')}
+      error={isNew && (name ? isTwice && 'Already in the list. Enter another one.' : submitted && 'Enter an interface.')}
       {...props}
     />
   )

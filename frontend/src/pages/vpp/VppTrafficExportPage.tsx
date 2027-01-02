@@ -116,7 +116,7 @@ function IpfixForm({ config, onClose }: { config: QueuedNode<IpfixValues>; onClo
                     <SuggestField
                       label="Interface"
                       required={isNew}
-                      disabled={!isNew}
+                      locked={!isNew}
                       placeholder="eth1"
                       suggestions={names.filter((other) => !used.includes(other))}
                       value={iface.name}
@@ -125,7 +125,7 @@ function IpfixForm({ config, onClose }: { config: QueuedNode<IpfixValues>; onClo
                         isNew &&
                         (name
                           ? used.filter((other) => other === name).length > 1
-                            ? 'Already in the list.'
+                            ? 'Already in the list. Enter another one.'
                             : notInVpp(name)
                           : submitted && 'Enter an interface.')
                       }

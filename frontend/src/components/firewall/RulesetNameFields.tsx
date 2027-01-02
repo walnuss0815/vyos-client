@@ -20,7 +20,7 @@ export default function RulesetNameFields({ values, onChange, error, label, hint
   const names = { ipv4: useRulesetNames('ipv4'), ipv6: useRulesetNames('ipv6') }
   if (hidden) return null
   return (
-    <SimpleGrid cols={2} spacing="xs">
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
       <SuggestField
         label={labelOf('IPv4')}
         placeholder="none"

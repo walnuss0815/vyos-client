@@ -4,6 +4,7 @@ import { useLogs } from '../hooks/useLogs'
 import { downloadTextFile, exportTimestamp } from '../lib/downloadFile'
 import type { GetLogsParams } from '../lib/vyosApi'
 import { AreaAction } from './AreaLayout'
+import BusyButton from './BusyButton'
 import CheckField from './CheckField'
 import LoadState from './LoadState'
 import TextField from './TextField'
@@ -57,9 +58,15 @@ export default function LogViewer({ log, instead, children, buttonsInArea, heigh
       >
         Download
       </Button>
-      <Button loading={logs.isFetching} disabled={instead !== undefined} onClick={() => void logs.refetch()}>
+      <BusyButton
+        // On other pages, it isn't the main button.
+        variant={buttonsInArea ? undefined : 'default'}
+        loading={logs.isFetching}
+        disabled={instead !== undefined}
+        onClick={() => void logs.refetch()}
+      >
         Refresh
-      </Button>
+      </BusyButton>
     </Group>
   )
 

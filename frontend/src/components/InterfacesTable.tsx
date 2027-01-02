@@ -96,7 +96,7 @@ export default function InterfacesTable({ interfaces, links, linksLoading }: Int
 const formatCount = new Intl.NumberFormat('en', { notation: 'compact' }).format
 
 function describeState(iface: NetworkInterface) {
-  const { operState, adminState, rxDropped = 0, txDropped = 0 } = iface
+  const { rxDropped = 0, txDropped = 0 } = iface
   const errors = errorCount(iface)
   const dropped = rxDropped + txDropped
   const { label, color } = describeInterfaceState(iface)
@@ -105,15 +105,6 @@ function describeState(iface: NetworkInterface) {
       <Badge color={color} miw="max-content">
         {label}
       </Badge>
-      {/* Not where the label replaces the kernel's state: "unknown" is up. */}
-      {adminState !== operState && label === operState && (
-        <>
-          {' '}
-          <Text span size="xs" c="dimmed" className="whitespace-nowrap">
-            (admin: {adminState})
-          </Text>
-        </>
-      )}
       {errors > 0 && (
         <>
           {' '}

@@ -238,7 +238,7 @@ export function dnsNameError(input: string): string | undefined {
   if (name === '') return
   if (name.endsWith('.')) return 'Leave out the dot at the end.'
   if (!NAME.test(name)) return 'Use only letters, digits, - and _, with single dots between them.'
-  if (name.length > 63) return 'Too long, VyOS allows at most 63 characters.'
+  if (name.length > 63) return 'Enter at most 63 characters.'
 }
 
 /** The name of a record below its domain. */
@@ -257,6 +257,6 @@ export function ownDomainError(input: string): string | undefined {
 
 /** With a single backslash at the end, the DNS server doesn't start anymore. */
 export function recordTextError(input: string): string | undefined {
-  if (/["']/.test(input)) return "Can't contain quotes."
+  if (/["']/.test(input)) return 'Leave out the quotes.'
   if (/\\*$/.exec(input.trim())![0].length % 2 === 1) return 'Write \\\\ for a backslash at the end.'
 }

@@ -45,14 +45,14 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText(/password/i), 'wrong-password')
     await user.click(screen.getByRole('button', { name: /sign in/i }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/invalid username or password/i)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/wrong username or password/i)
     expect(useSessionStore.getState().status).toBe('unknown')
   })
 
   // Regression test: a fetch failure before any response is received
   // (backend unreachable, DNS failure, TLS error) throws a plain
   // TypeError, not an ApiError - it used to fall into the same
-  // "Invalid username or password" branch as genuinely wrong
+  // "Wrong username or password" branch as genuinely wrong
   // credentials, which is actively misleading when the real problem is
   // that the backend can't be reached at all.
   it('shows a distinct message for a network error (backend unreachable)', async () => {
@@ -64,11 +64,11 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText(/password/i), 'whatever')
     await user.click(screen.getByRole('button', { name: /sign in/i }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/unable to reach the server/i)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/the app doesn.t answer/i)
   })
 
   // Regression test: a genuine backend error (500) also used to be
-  // misreported as "Invalid username or password", even though the
+  // misreported as "Wrong username or password", even though the
   // backend was reached and the credentials were never actually
   // checked.
   it('shows a distinct message for an unexpected server error (500)', async () => {
@@ -83,8 +83,8 @@ describe('LoginPage', () => {
     await user.click(screen.getByRole('button', { name: /sign in/i }))
 
     const alert = await screen.findByRole('alert')
-    expect(alert).not.toHaveTextContent(/invalid username or password/i)
-    expect(alert).toHaveTextContent(/unexpected error/i)
+    expect(alert).not.toHaveTextContent(/wrong username or password/i)
+    expect(alert).toHaveTextContent(/signing in failed/i)
   })
 
   // Regression coverage for the AUTH_MODE=vyos-users backend-
@@ -106,8 +106,8 @@ describe('LoginPage', () => {
     await user.click(screen.getByRole('button', { name: /sign in/i }))
 
     const alert = await screen.findByRole('alert')
-    expect(alert).not.toHaveTextContent(/invalid username or password/i)
-    expect(alert).toHaveTextContent(/unable to verify credentials/i)
+    expect(alert).not.toHaveTextContent(/wrong username or password/i)
+    expect(alert).toHaveTextContent(/the router doesn.t answer/i)
   })
 
   it('shows a rate-limit specific message on 429', async () => {
@@ -239,7 +239,7 @@ describe('LoginPage', () => {
       const code = await openSecondStep()
       server.use(http.post('/api/auth/login', () => HttpResponse.json({ error: 'invalid credentials' }, { status: 401 })))
       await userEvent.type(code, '123456{Enter}')
-      expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password.')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password. Try again.')
       expect(screen.getByLabelText('Password')).toBeInTheDocument()
     })
   })

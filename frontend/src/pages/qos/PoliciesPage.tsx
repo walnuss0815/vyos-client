@@ -70,6 +70,8 @@ export default function PoliciesPage() {
     { label: 'Description', render: ({ description }) => description },
   ]
 
+  const addButton = <Button onClick={() => setForm({})}>Add policy</Button>
+
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load QoS configuration.">
       <CommitProblems problems={problems} />
@@ -88,7 +90,7 @@ export default function PoliciesPage() {
         )}
       </StatusPanel>
 
-      <Section title="Policies" action={<Button onClick={() => setForm({})}>Add policy</Button>}>
+      <Section title="Policies" action={addButton}>
         <DataTable
           rows={policies.filter(({ type }) => type in QOS_POLICY_TYPES)}
           rowKey={({ type, name }) => `${type} ${name}`}
@@ -113,6 +115,7 @@ export default function PoliciesPage() {
             )
           }}
           empty="No QoS policies yet."
+          emptyAction={addButton}
         />
       </Section>
 

@@ -66,7 +66,7 @@ export function MacsecFields(props: Props) {
 
   return (
     <>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <InterfaceField
           label="Interface"
           required
@@ -104,7 +104,7 @@ export function MacsecFields(props: Props) {
         hint="With MKA, all devices have one key in common, and use it to agree on new ones all the time. Fixed keys never change: only use them if the other side has no MKA."
       />
       {keys === 'mka' ? (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <div>
             <TextField
               label="Key name (CKN)"
@@ -151,7 +151,7 @@ export function MacsecFields(props: Props) {
           >
             {(peer, change, isNew) => (
               <Stack gap="xs">
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <EntryNameField
                     names={values.peers.map(({ name }) => name)}
                     value={peer.name}
@@ -159,7 +159,7 @@ export function MacsecFields(props: Props) {
                     isNew={isNew}
                     submitted={submitted}
                     placeholder="switch"
-                    check={(name) => (/\s/.test(name) ? "Can't contain spaces." : undefined)}
+                    check={(name) => (/\s/.test(name) ? 'Leave out the spaces.' : undefined)}
                   />
                   <TextField
                     label="MAC address"
@@ -201,7 +201,7 @@ export function MacsecOptions(props: Props) {
   return (
     <>
       <OptionalFieldset legend="Other MACsec options" empty={!replayWindow && !(priority && keys === 'mka')}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Replay window (packets)"
             inputMode="numeric"

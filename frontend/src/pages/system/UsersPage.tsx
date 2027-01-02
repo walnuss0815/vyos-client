@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import EntriesField from '../../components/EntriesField'
 import FormDrawer from '../../components/FormDrawer'
 import ListField from '../../components/ListField'
@@ -89,6 +90,12 @@ export default function UsersPage() {
                   {user.queued !== 'deleted' && (
                     <RowAction kind="edit" target={target} onClick={() => setForm({ user })} />
                   )}
+                  <DisableAction
+                    row={user}
+                    path={userPath(user.username)}
+                    target={target}
+                    warning={user.username === ownName ? OWN_DISABLED : undefined}
+                  />
                   <DeleteAction
                     row={user}
                     path={userPath(user.username)}
@@ -121,13 +128,16 @@ export default function UsersPage() {
   )
 }
 
+const OWN_DISABLED =
+  "This is your own user. Once it is disabled, you can't sign in any more, neither to this app nor over SSH."
+
 /** What a change to one's own user means for the next login. */
 function ownUserWarning({ disabled, password, operatorGroups }: SystemUserFormValues, wasDisabled: boolean) {
   if (operatorGroups.length > 0) {
     return "This is your own user. As an operator, you can't sign in to this app any more."
   }
   if (disabled && !wasDisabled) {
-    return "This is your own user. Once it is disabled, you can't sign in any more, neither to this app nor over SSH."
+    return OWN_DISABLED
   }
   if (password === null) {
     return "This is your own user. Without a password, you can't sign in to this app any more, and over SSH only with a key."
@@ -165,7 +175,7 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
     if (loginNameError(name)) return loginNameError(name)
     const existing = users.find((other) => other.username === name)
     if (existing?.queued === 'deleted') return `Commit the deletion of ${name} before you add it again.`
-    if (existing) return `${name} already exists.`
+    if (existing) return `${name} already exists. Enter another one.`
   }
 
   return (
@@ -178,12 +188,12 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
       {(submitted) => (
         <Stack gap="sm">
           {warning && <Alert color="red">{warning}</Alert>}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Name"
               required={!user}
               data-autofocus={user ? undefined : true}
-              disabled={!!user}
+              locked={!!user}
               value={nameInput}
               onChange={setNameInput}
               error={!user && (submitted || name) && nameError()}
@@ -193,7 +203,7 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
               data-autofocus={user ? true : undefined}
               value={values.fullName}
               onChange={(value) => update('fullName', value)}
-              error={values.fullName.includes(':') && "Can't contain a colon (:)."}
+              error={values.fullName.includes(':') && 'Leave out the colon (:).'}
             />
           </SimpleGrid>
           <SecretField
@@ -302,15 +312,15 @@ function PublicKeyFields({ value, onChange, isNew, submitted, isTwice }: PublicK
 
   return (
     <Stack gap="xs">
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField
           label="Key name"
           required={isNew}
-          disabled={!isNew}
+          locked={!isNew}
           placeholder="alice@laptop"
           value={identifier}
           onChange={(identifier) => onChange({ identifier })}
-          error={identifier.trim() ? isTwice && 'Already in the list.' : submitted && 'Enter a name.'}
+          error={identifier.trim() ? isTwice && 'Already in the list. Enter another one.' : submitted && 'Enter a name.'}
         />
         <SelectField
           label="Type"

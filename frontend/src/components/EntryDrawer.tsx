@@ -26,11 +26,14 @@ interface EntryDrawerProps<T> {
   nameSuggestions?: string[]
   /** What is wrong with the name of a new one. */
   checkName?: (name: string) => string | undefined
+  /** See FormDrawer. The function gets what was entered. */
+  warning?: ReactNode | ((values: T) => ReactNode)
+  danger?: boolean
   onClose: () => void
   children: (form: FormState<T>) => ReactNode
 }
 
-const noSpaces = (name: string) => (/\s/.test(name) ? "Can't contain spaces." : undefined)
+const noSpaces = (name: string) => (/\s/.test(name) ? 'Leave out the spaces.' : undefined)
 
 /** The drawer to add or edit an entry with a name. */
 export default function EntryDrawer<T extends { name: string }>({
@@ -45,6 +48,8 @@ export default function EntryDrawer<T extends { name: string }>({
   nameHint,
   nameSuggestions,
   checkName = noSpaces,
+  warning,
+  danger,
   onClose,
   children,
 }: EntryDrawerProps<T>) {
@@ -71,7 +76,7 @@ export default function EntryDrawer<T extends { name: string }>({
     label: nameLabel,
     required: !entry,
     'data-autofocus': entry ? undefined : true,
-    disabled: !!entry,
+    locked: !!entry,
     placeholder: namePlaceholder,
     value: values.name,
     onChange: (name: string) => setValues((v) => ({ ...v, name })),
@@ -82,6 +87,8 @@ export default function EntryDrawer<T extends { name: string }>({
   return (
     <FormDrawer
       title={entry ? `Edit ${noun} ${name}` : `Add ${noun}`}
+      warning={typeof warning === 'function' ? warning(values) : warning}
+      danger={danger}
       dirty={entry ? ops.length > 0 : JSON.stringify(values) !== JSON.stringify(initial)}
       onSubmit={() =>
         queueChanges(ops, {

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUnqueuedInputStore } from '../store/unqueuedInput'
 import { renderWithProviders } from '../test/testUtils'
 import FormDrawer from './FormDrawer'
+import TextField from './TextField'
 
 const queued = vi.fn()
 
@@ -126,6 +127,37 @@ describe('FormDrawer', () => {
 
     expect(question()).not.toBeInTheDocument()
     expect(name).toHaveFocus()
+  })
+
+  it.each([
+    ['field', <input key="a" aria-label="Note" />, 'Note'],
+    ['button that adds an entry', <button key="a">Add note</button>, 'Add note'],
+  ])('without a marked field, starts on the first %s that can be changed', async (_, first, name) => {
+    renderWithProviders(
+      <FormDrawer title="Edit thing" dirty={false} onSubmit={queued} onClose={() => {}}>
+        {() => (
+          <>
+            <TextField label="Name" value="red" onChange={() => {}} locked />
+            <input aria-label="Type" disabled />
+            {first}
+          </>
+        )}
+      </FormDrawer>,
+    )
+    const wanted = screen.queryByRole('textbox', { name }) ?? screen.getByRole('button', { name })
+    await waitFor(() => expect(wanted).toHaveFocus())
+  })
+
+  it.each([
+    [undefined, 'yellow'],
+    [true, 'red'],
+  ])('with danger %s, shows its warning in %s', (danger, color) => {
+    renderWithProviders(
+      <FormDrawer title="Edit thing" dirty warning="You lose access." danger={danger} onSubmit={queued} onClose={() => {}}>
+        {() => null}
+      </FormDrawer>,
+    )
+    expect(screen.getByRole('alert').getAttribute('style')).toContain(`--mantine-color-${color}-`)
   })
 
   it('keeps the focus inside', async () => {

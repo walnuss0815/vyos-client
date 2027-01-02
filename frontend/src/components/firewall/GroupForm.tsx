@@ -77,18 +77,21 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
       {(submitted) => (
         <Fieldset legend="General">
           <Stack gap="xs">
-            <NativeSelect
-              label="Type"
-              disabled={!!group}
-              data-autofocus={group ? undefined : true}
-              value={type}
-              onChange={(e) => setType(e.target.value as GroupType)}
-              data={GROUP_TYPES.map((value) => ({ value, label: groupTypeTitle(value) }))}
-            />
+            {group ? (
+              <TextField label="Type" value={groupTypeTitle(type)} onChange={() => {}} locked />
+            ) : (
+              <NativeSelect
+                label="Type"
+                data-autofocus
+                value={type}
+                onChange={(e) => setType(e.target.value as GroupType)}
+                data={GROUP_TYPES.map((value) => ({ value, label: groupTypeTitle(value) }))}
+              />
+            )}
             <TextField
               label="Name"
               required={!group}
-              disabled={!!group}
+              locked={!!group}
               placeholder="SERVERS"
               value={nameInput}
               onChange={setNameInput}

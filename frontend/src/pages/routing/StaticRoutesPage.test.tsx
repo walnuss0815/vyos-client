@@ -33,7 +33,8 @@ const choice = (name: string) => screen.getByRole('combobox', { name })
 // The page has a form of its own below the drawer.
 const click = (name: string) => {
   const dialog = name === 'Queue changes' && screen.queryByRole('dialog')
-  return userEvent.click(within(dialog || document.body).getByRole('button', { name }))
+  // An empty list has its add button twice.
+  return userEvent.click(within(dialog || document.body).getAllByRole('button', { name })[0])
 }
 const entry = (name: string) => within(screen.getByRole('group', { name }))
 const section = (name: string) => within(screen.getByRole('region', { name }))
@@ -65,7 +66,7 @@ beforeEach(() => {
 
 async function openForm(button: string) {
   renderWithProviders(<StaticRoutesPage />)
-  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await userEvent.click((await screen.findAllByRole('button', { name: button }))[0])
   await screen.findByRole('dialog')
 }
 
@@ -106,7 +107,7 @@ describe('StaticRoutesPage', () => {
   it('changes the distance and disables a path, which the list shows at once', async () => {
     await openForm('Edit static route 10.10.0.0/16')
     const first = entry('next hop 1')
-    expect(first.getByRole('textbox', { name: 'Address' })).toBeDisabled()
+    expect(first.getByRole('textbox', { name: 'Address' })).toHaveAttribute('readonly')
     await fill(first.getByRole('textbox', { name: 'Distance' }), '20')
     await userEvent.click(first.getByRole('checkbox', { name: 'Disabled' }))
     await click('Queue changes')
@@ -196,7 +197,7 @@ describe('StaticRoutesPage', () => {
     expect(screen.getByText('Add at least one path, here or below.')).toBeInTheDocument()
 
     await fill(field('Destination'), '10.9.0.0/16')
-    expect(screen.getByText('10.9.0.0/16 already exists.')).toBeInTheDocument()
+    expect(screen.getByText('10.9.0.0/16 already exists. Enter another one.')).toBeInTheDocument()
     await fill(field('Destination'), '10.9.0.1/16')
     expect(screen.getByText('Use 10.9.0.0/16 for the whole network.')).toBeInTheDocument()
 
@@ -462,7 +463,7 @@ describe('StaticRoutesPage', () => {
       await fill(field('Number'), '201')
       expect(screen.getByText('Enter a number from 1 to 200.')).toBeInTheDocument()
       await fill(field('Number'), '20')
-      expect(screen.getByText('Table 20 already exists.')).toBeInTheDocument()
+      expect(screen.getByText('Table 20 already exists. Enter another one.')).toBeInTheDocument()
       await fill(field('Number'), '30')
       await fill(field('Description'), 'Second line')
       await click('Queue changes')

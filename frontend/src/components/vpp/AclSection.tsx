@@ -63,8 +63,10 @@ export default function AclSection<R extends { action: string; description: stri
     return own && `${own} If no other rule permits your connection, you lose access. Use Safe apply.`
   }
 
+  const addButton = <Button onClick={() => setAclForm({})}>Add {noun}</Button>
+
   return (
-    <Section title={title} help={help} action={<Button onClick={() => setAclForm({})}>Add {noun}</Button>}>
+    <Section title={title} help={help} action={addButton}>
       <EntryCards
         entries={acls}
         name={({ name }) => name}
@@ -126,6 +128,7 @@ export default function AclSection<R extends { action: string; description: stri
           />
         )}
         empty={`No ${noun}s yet.`}
+        emptyAction={addButton}
       />
 
       {aclForm && (

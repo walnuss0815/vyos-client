@@ -147,7 +147,7 @@ test('shows how often a destination rule was hit', async ({ page }) => {
   // Only new connections count, so make one: this looks for the rule.
   await resetConfig([['nat', 'destination', 'rule', '999']])
   await page.getByRole('button', { name: 'Show hits' }).click()
-  await expect(page.getByText(/^Counted since the last firewall or NAT change/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Counted since the last firewall or NAT change/ })).toBeVisible()
   await expect(tableRow(page, 'E2E destination').getByRole('cell').nth(7)).toHaveText(/^[1-9]\d* \([\d.]+\sK?B\)$/)
   await expect(tableRow(page, 'E2E other').getByRole('cell').nth(7)).toHaveText(/^0 \(0\sB\)$/)
 })

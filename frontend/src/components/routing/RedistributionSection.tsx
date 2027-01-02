@@ -97,15 +97,17 @@ export default function RedistributionSection({
     ({ source }) => redistributionPath(path, source),
   )
 
+  const addButton = (
+    <Button aria-label={`Add source to ${title}`} onClick={() => setForm({})}>
+      Add source
+    </Button>
+  )
+
   return (
     <Section
       title={title}
       help="Passes on routes that this router knows from another source, such as its static routes."
-      action={
-        <Button aria-label={`Add source to ${title}`} onClick={() => setForm({})}>
-          Add source
-        </Button>
-      }
+      action={addButton}
     >
       <DataTable
         rows={entries}
@@ -123,6 +125,7 @@ export default function RedistributionSection({
           )
         }}
         empty="No sources yet."
+        emptyAction={addButton}
       />
       {form && <SourceForm {...props} entry={form.entry} entries={entries} onClose={() => setForm(undefined)} />}
     </Section>
@@ -193,7 +196,7 @@ function SourceForm({
           <SelectField
             label="Source"
             data-autofocus={entry ? undefined : true}
-            disabled={!!entry}
+            locked={!!entry}
             options={offersTables ? [...sources, TABLE] : sources}
             labels={{ [TABLE]: 'another routing table' }}
             empty="Choose a source"
@@ -224,7 +227,7 @@ function SourceForm({
             />
           )}
           {maxMetric && !levels && (
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Metric"
                 data-autofocus={entry ? true : undefined}

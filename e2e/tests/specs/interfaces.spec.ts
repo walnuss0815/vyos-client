@@ -126,7 +126,7 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
     rxDropped: expect.any(Number),
     txDropped: expect.any(Number),
   })
-  await expect(tableRow(page, /^eth0/)).toContainText('up')
+  await expect(tableRow(page, /^eth0/)).toContainText('Up')
   await expect(tableRow(page, 'br7')).toBeVisible()
   await expect(tableRow(page, 'bond7')).toHaveCount(0)
 

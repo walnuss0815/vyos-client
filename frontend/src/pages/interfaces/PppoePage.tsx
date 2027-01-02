@@ -92,10 +92,12 @@ export default function PppoePage() {
   const editWarning = form?.connection && warnings.edit(form.connection.name)
   const edited = form?.connection && liveOf(form.connection.name)
 
+  const addButton = <Button onClick={() => setForm({})}>Add connection</Button>
+
   return (
     <>
       <AreaAction>
-        <Button onClick={() => setForm({})}>Add connection</Button>
+        {addButton}
       </AreaAction>
 
       {live.isError && connections.length > 0 && <LoadError>Failed to load the state of the connections.</LoadError>}
@@ -124,6 +126,7 @@ export default function PppoePage() {
             </>
           )}
           empty="No PPPoE connections yet."
+          emptyAction={addButton}
         />
       </LoadState>
 
@@ -139,7 +142,7 @@ export default function PppoePage() {
           notice={
             <>
               {editWarning && (
-                <Alert color="yellow" py="xs">
+                <Alert color="red" py="xs">
                   {editWarning}
                 </Alert>
               )}

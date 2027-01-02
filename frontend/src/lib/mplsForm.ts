@@ -292,7 +292,7 @@ export const endsNeighborSession = (before: LdpNeighborConfig | undefined, after
 
 export function ldpPasswordError(password: Secret): string | undefined {
   if (!password) return
-  if (/["']/.test(password)) return "Can't contain quotes (' or \")."
+  if (/["']/.test(password)) return "Leave out the quotes (' and \")."
   // The routing service cuts off the rest without a word.
   if (/\s/.test(password) || password.length > 80) return 'Up to 80 characters without spaces.'
 }

@@ -60,7 +60,7 @@ export default function VrrpSyncGroupForm({ syncGroup, syncGroups, groups, onClo
             label="Name"
             required={!syncGroup}
             data-autofocus={syncGroup ? undefined : true}
-            disabled={!!syncGroup}
+            locked={!!syncGroup}
             value={nameInput}
             onChange={setNameInput}
             error={!syncGroup && (submitted || name) && newNameError(name, syncGroups)}

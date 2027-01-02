@@ -4,6 +4,7 @@ import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
 import { useReturnFocus } from '../hooks/useReturnFocus'
 import { useUnqueuedInput } from '../hooks/useUnqueuedInput'
 import { requestErrorText } from '../lib/api'
+import { firstField } from '../lib/firstField'
 import { useConfigVersionStore } from '../store/configVersion'
 import { inputIsKept, useUnqueuedInputStore } from '../store/unqueuedInput'
 import DiscardDialog from './DiscardDialog'
@@ -18,6 +19,8 @@ interface FormDrawerProps {
   waiting?: boolean
   /** A warning about what was entered, always in view above the buttons. */
   warning?: ReactNode
+  /** Shows the warning in red: what was entered can cost the user access or data. */
+  danger?: boolean
   /** For an entry with a number, which can be that of another one after a
    * commit: nothing can be queued anymore if there was one since the form opened. */
   numbered?: boolean
@@ -35,13 +38,20 @@ interface FormDrawerProps {
   children: (submitted: boolean) => ReactNode
 }
 
+/** Mantine looks for `data-autofocus` once the drawer is there. */
+function markFirstField(fields: HTMLElement | null) {
+  if (!fields?.querySelector('[data-autofocus]')) firstField(fields)?.setAttribute('data-autofocus', 'true')
+}
+
 /** A form in a drawer on the right, open for as long as it is rendered.
- * The focus starts on the field with `data-autofocus`. */
+ * The focus starts on the field with `data-autofocus`, or otherwise on the first
+ * that can be changed. */
 export default function FormDrawer({
   title,
   dirty,
   waiting = false,
   warning,
+  danger,
   numbered,
   onSubmit,
   onClose,
@@ -122,7 +132,7 @@ export default function FormDrawer({
         styles={{ title: { fontWeight: 600 }, body: { paddingBottom: 0 } }}
       >
         <form noValidate onSubmit={submit} className="flex grow flex-col">
-          <div className="grow" inert={busy}>
+          <div ref={markFirstField} className="grow" inert={busy}>
             <GeneratedSecrets value={generated}>{children(submitted)}</GeneratedSecrets>
           </div>
           <Box
@@ -136,7 +146,7 @@ export default function FormDrawer({
             style={{ borderTop: '1px solid var(--mantine-color-default-border)', zIndex: 1 }}
           >
             {warning && (
-              <Alert color="yellow" py="xs" mb="sm">
+              <Alert color={danger ? 'red' : 'yellow'} py="xs" mb="sm">
                 {warning}
               </Alert>
             )}

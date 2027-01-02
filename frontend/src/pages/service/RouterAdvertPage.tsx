@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Stack, Text } from '@mantine/core'
+import { Anchor, Badge, Button, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
@@ -120,9 +120,6 @@ function AddInterface({ rows, onClose }: { rows: Queued<RouterAdvertInterface>[]
             <PrefixesField {...fields} />
             <NameServersField {...fields} />
             <Dhcpv6Fields {...fields} />
-            <Text size="xs" c="dimmed">
-              You find all other settings on the page of the interface, also before you commit it.
-            </Text>
           </Stack>
         )
       }}

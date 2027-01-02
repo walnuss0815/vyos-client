@@ -41,7 +41,7 @@ it('lists the virtual servers and points to HAProxy', async () => {
 it('shows an error message when the query fails', async () => {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
   renderWithProviders(<VirtualServersPage />)
-  expect(await screen.findByText(/failed to load high availability configuration/i)).toBeInTheDocument()
+  expect(await screen.findByText(/failed to load the high availability configuration/i)).toBeInTheDocument()
 })
 
 it('adds one with what VyOS needs', async () => {

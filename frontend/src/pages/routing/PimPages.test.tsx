@@ -48,6 +48,7 @@ it('is switched on with an interface, and explains the rendezvous point', async 
   expect(screen.queryByText(/There is no rendezvous point/)).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Static multicast routes' })).not.toBeInTheDocument()
   await click('Switch on PIM')
+  expect(screen.getByText(/^If your firewall blocks by default, add rules that accept: the protocols pim and igmp/)).toBeInTheDocument()
   await fill(choice('Interface'), 'eth9')
   expect(choice('Interface')).toHaveAccessibleDescription('There is no interface eth9.')
   await fill(choice('Interface'), 'eth1')

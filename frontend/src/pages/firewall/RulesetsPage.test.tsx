@@ -114,7 +114,7 @@ describe('RulesetsPage', () => {
     await fill(field('Name'), 'a b')
     expect(field('Name')).toHaveAccessibleDescription(/^Use only letters/)
     await fill(field('Name'), 'WAN-LAN')
-    expect(field('Name')).toHaveAccessibleDescription('WAN-LAN already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('WAN-LAN already exists. Enter another one.')
   })
 
   it('names what uses a ruleset before it deletes it', async () => {

@@ -33,7 +33,7 @@ export default function ArchiveLocationFields({ values, update, submitted, named
 
   return (
     <Stack gap="sm">
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Protocol"
           required
@@ -58,7 +58,7 @@ export default function ArchiveLocationFields({ values, update, submitted, named
         </Alert>
       )}
       {!isLocal && (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Server"
             required
@@ -83,7 +83,7 @@ export default function ArchiveLocationFields({ values, update, submitted, named
         error={quotesError(path) ?? (submitted && isLocal && !path.trim() && 'Enter the path of the repository.')}
       />
       {hasLogin && (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="User name"
             placeholder="none"

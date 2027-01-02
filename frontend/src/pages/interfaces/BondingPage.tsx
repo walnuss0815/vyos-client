@@ -59,7 +59,7 @@ function BondFields({ isNew, values, update, submitted }: TypeFieldsProps<BondVa
         error={submitted && isNew && values.members.length === 0 && 'Add at least one member.'}
         hint="The ports that work together as one link. They can't have addresses, VLANs or a VRF of their own."
       />
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Mode"
           options={BOND_MODES}
@@ -118,7 +118,7 @@ function BondOptions(props: TypeFieldsProps<BondValues>) {
       <CommonOptions {...props} />
       <OptionalFieldset legend="Check of the members" empty={!linkInterval && !hasArp}>
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Check the link every (ms)"
               inputMode="numeric"
@@ -172,7 +172,7 @@ function BondOptions(props: TypeFieldsProps<BondValues>) {
         empty={!evpnUplink && !evpnSegment && !evpnSystemMac && !evpnPreference}
       >
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Segment ID"
               value={evpnSegment}

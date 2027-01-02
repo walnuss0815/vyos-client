@@ -230,12 +230,12 @@ export const timeRangeError = (input: string) =>
 /** VyOS puts http:// in front of the address, whatever it is. */
 export function redirectUrlError(input: string): string | undefined {
   if (/^[a-z]+:\/\//i.test(input.trim())) return 'Leave out http://. A page with https:// is not possible.'
-  return /\s/.test(input.trim()) ? "Can't contain spaces." : quotesError(input)
+  return /\s/.test(input.trim()) ? 'Leave out the spaces.' : quotesError(input)
 }
 
 export function blockedUrlError(input: string): string | undefined {
   if (/^[a-z]+:\/\//i.test(input)) return 'Leave out http://.'
-  return /\s/.test(input) ? "Can't contain spaces." : quotesError(input)
+  return /\s/.test(input) ? 'Leave out the spaces.' : quotesError(input)
 }
 
 // --- downloaded lists -----------------------------------------------------------------

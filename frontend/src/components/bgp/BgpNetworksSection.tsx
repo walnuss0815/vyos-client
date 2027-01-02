@@ -40,11 +40,13 @@ interface BgpNetworksSectionProps {
 export default function BgpNetworksSection({ root, networks }: BgpNetworksSectionProps) {
   const [form, setForm] = useState<{ network?: BgpNetwork }>()
 
+  const addButton = <Button onClick={() => setForm({})}>Add networks</Button>
+
   return (
     <Section
       title="Networks"
       help="The networks that this router announces to its neighbors. Unless the settings of BGP require a route, also those that it has none to itself."
-      action={<Button onClick={() => setForm({})}>Add networks</Button>}
+      action={addButton}
     >
       {networks.some(({ kind }) => kind === 'vpn') && <VpnNetworkTrap />}
       <DataTable
@@ -70,6 +72,7 @@ export default function BgpNetworksSection({ root, networks }: BgpNetworksSectio
           )
         }}
         empty="No networks yet."
+        emptyAction={addButton}
       />
       {form && <NetworkForm root={root} {...form} networks={networks} onClose={() => setForm(undefined)} />}
     </Section>

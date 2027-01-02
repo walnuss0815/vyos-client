@@ -169,7 +169,7 @@ describe('an interface', () => {
 
   it.each([
     ['Name', 'tunnel', 'Use "wg" and a number, like wg0.'],
-    ['Name', 'wg0', 'wg0 already exists.'],
+    ['Name', 'wg0', 'wg0 already exists. Enter another one.'],
     ['Port', '51820', 'wg0 already uses this port.'],
   ])('rejects the %s %s', async (label, value, error) => {
     await open('Add interface')
@@ -329,7 +329,7 @@ describe('a peer with a key of its own', () => {
     await fill(field('Public key'), 'abc')
     expect(screen.getByText(/44 characters/)).toBeInTheDocument()
     await fill(field('Name'), 'my phone')
-    expect(screen.getByText("Can't contain spaces.")).toBeInTheDocument()
+    expect(screen.getByText('Leave out the spaces.')).toBeInTheDocument()
     expect(queuedOps()).toEqual([])
   })
 

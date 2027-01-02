@@ -59,7 +59,7 @@ export default function RouteTargetFields({
   return (
     <Fieldset legend="Route with">
       <Stack gap="xs">
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SuggestField
             label="Routing table"
             placeholder="none"

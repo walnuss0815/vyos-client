@@ -121,11 +121,11 @@ export function SubnetFields({
 
   return (
     <>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField
           label="Subnet"
           required={isNew}
-          disabled={!isNew}
+          locked={!isNew}
           data-autofocus={isNew && autoFocus ? true : undefined}
           placeholder="192.0.2.0/24"
           value={subnet}
@@ -371,7 +371,7 @@ export function ReservationFields({
         <TextField
           label="Host name"
           required={isNew}
-          disabled={!isNew}
+          locked={!isNew}
           data-autofocus={isNew && autoFocus ? true : undefined}
           placeholder="printer"
           value={reservation.name}

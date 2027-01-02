@@ -26,7 +26,7 @@ export default function HaproxyBackendPage() {
     <LoadState
       loaded={haproxy.loaded}
       isError={haproxy.isError}
-      error="Failed to load load balancing configuration."
+      error="Failed to load the load balancing configuration."
     >
       <EntryPage
         back={{ to: '/load-balancing/haproxy', label: 'HAProxy' }}

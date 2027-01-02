@@ -81,12 +81,20 @@ export default function PimProcess({ version }: { version: PimVersion }) {
         name={name}
         path={pimPath(version)}
         service={pim}
-        start={(onClose) => <PimInterfaceForm version={version} interfaces={interfaces} onClose={onClose} />}
+        start={(onClose) => (
+          <PimInterfaceForm
+            version={version}
+            interfaces={interfaces}
+            notice={
+              <MulticastFirewallNote ipv6={ipv6} protocols={`the protocols pim and ${ipv6 ? 'ipv6-icmp' : 'igmp'}`}>
+                from the networks with routers or devices to the router, and from the senders to the devices
+              </MulticastFirewallNote>
+            }
+            onClose={onClose}
+          />
+        )}
       >
         <div>
-          <MulticastFirewallNote ipv6={ipv6} protocols={`the protocols pim and ${ipv6 ? 'ipv6-icmp' : 'igmp'}`}>
-            from the networks with routers or devices to the router, and from the senders to the devices
-          </MulticastFirewallNote>
           {needsRendezvousPoint && (
             <Alert color="yellow" py="xs" mb="md">
               There is no rendezvous point, the router at which senders and receivers of a group find each other. Without

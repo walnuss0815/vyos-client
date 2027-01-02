@@ -2,6 +2,7 @@ import { Alert, Anchor, Badge, Button, Fieldset, Group, SimpleGrid, Stack, Text 
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import type { Column } from '../../components/DataTable'
+import EmptyState from '../../components/EmptyState'
 import EntryList from '../../components/EntryList'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
@@ -98,13 +99,13 @@ export default function UrlFilterPage() {
         only if the website is unencrypted. For all others, the browser just shows that it can&apos;t connect.
       </Text>
       {!webproxy.enabled ? (
-        <Alert color="blue" py="xs">
-          Switch on the{' '}
+        <EmptyState>
+          The web proxy is off.{' '}
           <Anchor component={Link} to="/service/webproxy/settings" inherit>
-            web proxy
+            Switch it on
           </Anchor>{' '}
           first.
-        </Alert>
+        </EmptyState>
       ) : (
         <ServiceSwitch
           name={NAME}

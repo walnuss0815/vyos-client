@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useSystemInfo } from '../hooks/useSystemInfo'
-import { ApiError } from '../lib/api'
+import { ApiError, requestErrorText } from '../lib/api'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
 import { passwordCheckMessage } from '../lib/loginErrors'
 import { loginTarget } from '../lib/loginTarget'
@@ -50,21 +50,21 @@ export default function LoginPage() {
         otpField.current?.focus()
       } else if (err instanceof ApiError && err.status === 401) {
         setOtpCode(undefined)
-        setError('Invalid username or password.')
+        setError('Wrong username or password. Try again.')
       } else if (err instanceof ApiError) {
         // The backend was reached and responded, but with something
         // other than "wrong credentials" or "rate limited" (e.g. a
-        // malformed request or a 500) - reporting this as "Invalid
+        // malformed request or a 500) - reporting this as "Wrong
         // username or password" would be actively misleading, since
         // the credentials were never actually the problem.
-        setError('An unexpected error occurred. Please try again.')
+        setError('Signing in failed. Try again.')
       } else {
         // fetch() rejects with a plain (non-ApiError) exception when
         // no response is received at all - backend unreachable, DNS
         // failure, TLS error, etc. Distinct from "wrong credentials"
         // for the same reason: the real problem is connectivity, not
         // the entered password.
-        setError('Unable to reach the server. Please check your connection and try again.')
+        setError(requestErrorText(err))
       }
     } finally {
       setSubmitting(false)

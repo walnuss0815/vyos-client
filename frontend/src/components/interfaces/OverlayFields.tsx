@@ -29,7 +29,7 @@ export default function OuterPacketFields<V extends InterfaceOptions & OverlayFi
   const { port, ttl, tos, dontFragment, flowLabel } = values
   return (
     <OptionalFieldset legend="Packets on the way" empty={![port, ttl, tos, dontFragment, flowLabel].some(Boolean)}>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField
           label="UDP port"
           inputMode="numeric"

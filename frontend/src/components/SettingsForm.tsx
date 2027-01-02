@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
 import { useOps } from '../hooks/useOps'
 import { useUnqueuedInput } from '../hooks/useUnqueuedInput'
+import { firstField } from '../lib/firstField'
 import type { FormState } from '../lib/formFields'
 import type { ConfigOp } from '../lib/vyosApi'
 import { queueChanges } from '../store/pendingChanges'
@@ -69,7 +70,7 @@ export default function SettingsForm<V extends object>({
   useEffect(() => {
     if (!opensOnDemand) return
     const trigger = document.activeElement
-    form.current?.querySelector<HTMLElement>('input, select')?.focus()
+    firstField(form.current)?.focus()
     return () => {
       if (trigger instanceof HTMLElement) trigger.focus()
     }
@@ -95,7 +96,7 @@ export default function SettingsForm<V extends object>({
   const inactive = !edited && !onClose ? { 'data-disabled': true, 'aria-disabled': true } : {}
 
   return (
-    <Paper withBorder p="md">
+    <Paper withBorder p="md" className="max-w-form">
       <form ref={form} noValidate onSubmit={onSubmit} aria-label={`${target} settings`}>
         <Fragment key={resets}>{children({ values, update, submitted, hasField })}</Fragment>
         <Group

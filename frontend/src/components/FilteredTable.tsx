@@ -18,10 +18,12 @@ interface FilteredTableProps<T> {
   badges?: (row: Queued<T>) => ReactNode
   actions?: (row: Queued<T>) => ReactNode
   empty: string
+  /** The add button, shown below `empty`. */
+  emptyAction?: ReactNode
 }
 
 /** A table for what can have thousands of rows, with a filter if it is long. */
-export default function FilteredTable<T>({ rows, filterBy, filterPlaceholder, empty, ...props }: FilteredTableProps<T>) {
+export default function FilteredTable<T>({ rows, filterBy, filterPlaceholder, empty, emptyAction, ...props }: FilteredTableProps<T>) {
   const [filter, setFilter] = useState('')
   const text = filter.trim().toLowerCase()
   const shown = text ? rows.filter((row) => filterBy(row).some((value) => value.toLowerCase().includes(text))) : rows
@@ -43,7 +45,13 @@ export default function FilteredTable<T>({ rows, filterBy, filterPlaceholder, em
           Only the first {MAX_ROWS} of {shown.length.toLocaleString('en')} are shown. Use the filter to find the others.
         </Text>
       )}
-      <DataTable rows={shown} limit={MAX_ROWS} empty={text ? 'Nothing matches the filter.' : empty} {...props} />
+      <DataTable
+        rows={shown}
+        limit={MAX_ROWS}
+        empty={text ? 'Nothing matches the filter.' : empty}
+        emptyAction={text ? undefined : emptyAction}
+        {...props}
+      />
     </Stack>
   )
 }

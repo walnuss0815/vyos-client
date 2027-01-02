@@ -155,7 +155,7 @@ function General({ isIpv4, wasPassive, ...form }: Form & { isIpv4: boolean; wasP
         />
       )}
       {values.passive === 'default' && !wasPassive && (
-        <Alert color="yellow" py="xs">
+        <Alert color="red" py="xs">
           The router loses its OSPF neighbors on all interfaces without “Never passive”, and with them the routes to the
           networks behind them. If you reach this app through one of these networks, you lose access.
         </Alert>

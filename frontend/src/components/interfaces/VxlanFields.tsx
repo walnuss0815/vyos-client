@@ -46,7 +46,7 @@ export function VxlanFields(props: Props) {
         check={(address) => ipAddressError(address)}
         hint="Where this router reaches the other sides. With several, it sends broadcasts and what it doesn't know yet to all of them. The firewall has to let UDP port 4789 in from them."
       />
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SuggestField
           label="Local address"
           placeholder="automatic"
@@ -119,11 +119,11 @@ export function VxlanOptions(props: Props) {
             {(mapping, change, isNew) => {
               const errors = mappingErrors(mappings, mappings.indexOf(mapping))
               return (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <TextField
                     label="VLAN"
                     required={isNew}
-                    disabled={!isNew}
+                    locked={!isNew}
                     placeholder="10"
                     value={mapping.vlan}
                     onChange={(vlan) => change({ vlan })}

@@ -82,10 +82,12 @@ export default function WireguardPage() {
     setPeerForm({ iface, keys })
   }
 
+  const addButton = <Button onClick={addInterface}>Add interface</Button>
+
   return (
     <>
       <AreaAction>
-        <Button onClick={addInterface}>Add interface</Button>
+        {addButton}
       </AreaAction>
 
       {states.query.isError && loaded && <LoadError>Failed to load the state of the peers.</LoadError>}
@@ -158,6 +160,7 @@ export default function WireguardPage() {
             />
           )}
           empty="No WireGuard interfaces yet."
+          emptyAction={addButton}
         />
         {ports.length > 0 && (
           <Text size="xs" c="dimmed" mt="xs">
@@ -182,7 +185,7 @@ export default function WireguardPage() {
           notice={
             form.iface &&
             warnings.edit(form.iface.name) && (
-              <Alert color="yellow" py="xs">
+              <Alert color="red" py="xs">
                 {warnings.edit(form.iface.name)}
               </Alert>
             )

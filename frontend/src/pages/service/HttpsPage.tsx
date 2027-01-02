@@ -134,7 +134,7 @@ function KeyForm({ apiKey, keys, onClose }: KeyFormProps) {
           <TextField
             label="Name"
             required={!apiKey}
-            disabled={!!apiKey}
+            locked={!!apiKey}
             data-autofocus={apiKey ? undefined : true}
             placeholder="monitoring"
             value={nameInput}
@@ -142,7 +142,7 @@ function KeyForm({ apiKey, keys, onClose }: KeyFormProps) {
             error={
               !apiKey &&
               (submitted || name) &&
-              (newNameError(name, keys) ?? (/\s/.test(name) && "Can't contain spaces."))
+              (newNameError(name, keys) ?? (/\s/.test(name) && 'Leave out the spaces.'))
             }
             hint="Only to tell the keys apart. Programs don't need it."
           />
@@ -156,7 +156,7 @@ function KeyForm({ apiKey, keys, onClose }: KeyFormProps) {
             path={[...httpsApiKeyPath(name), 'key']}
             error={
               value?.includes("'")
-                ? "Can't contain a single quote (')."
+                ? "Leave out the single quote (')."
                 : submitted && !isSet && !value?.trim() && 'Enter a key.'
             }
             hint="Use a long random text. Keep a copy: it can't be shown here later."

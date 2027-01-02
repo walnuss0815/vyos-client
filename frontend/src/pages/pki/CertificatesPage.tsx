@@ -161,7 +161,7 @@ function CertificateForm({ certificate, certificates, onClose }: CertificateForm
             label="Name"
             required={!certificate}
             data-autofocus={certificate ? undefined : true}
-            disabled={!!certificate}
+            locked={!!certificate}
             value={nameInput}
             onChange={setNameInput}
             error={!certificate && (submitted || name) && (newNameError(name, certificates) ?? pkiNameError(name))}
@@ -218,7 +218,7 @@ function CertificateForm({ certificate, certificates, onClose }: CertificateForm
                 error={emailError(submitted)}
                 hint="For the account at the certificate authority."
               />
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
                   label="Listen address"
                   placeholder="all"

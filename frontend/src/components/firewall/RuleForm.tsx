@@ -161,7 +161,7 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
                 <TextField
                   label="Rule number"
                   inputMode="numeric"
-                  disabled={!!rule}
+                  locked={!!rule}
                   value={ruleNumber}
                   onChange={setRuleNumber}
                   error={!rule && ruleNumberError(ruleNumber, rules)}
@@ -334,7 +334,7 @@ function MatchFields({ legend, family, can, values, onChange, blocks, guardsRout
   return (
     <OptionalFieldset legend={legend} empty={!(Object.keys(values) as (keyof MatchFormValues)[]).some(isSet)}>
       <Stack gap="xs">
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Address"
             placeholder="any"

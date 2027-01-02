@@ -88,7 +88,7 @@ export function RouteFilters({ values, update, submitted }: Form) {
 
   function listError(list: string) {
     if (!list.trim()) return submitted && 'Enter the number of an access list.'
-    if (filters.filter((other) => other.list.trim() === list.trim()).length > 1) return 'Already in the list.'
+    if (filters.filter((other) => other.list.trim() === list.trim()).length > 1) return 'Already in the list. Enter another one.'
     return numberError(list, 0, 4294967295)
   }
 
@@ -110,7 +110,7 @@ export function RouteFilters({ values, update, submitted }: Form) {
               label="Access list"
               node="access-list"
               required={isNew}
-              disabled={!isNew}
+              locked={!isNew}
               placeholder="10"
               ifMissing="Until there is one, nothing is filtered."
               value={filter.list}

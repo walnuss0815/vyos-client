@@ -78,6 +78,10 @@ export default function VrrpPage() {
   const groups = rows(parseVrrpGroups, (group) => vrrpGroupPath(group.name))
   const syncGroups = rows(parseVrrpSyncGroups, (group) => vrrpSyncGroupPath(group.name))
 
+  const addGroup = <Button onClick={() => setGroupForm({})}>Add group</Button>
+
+  const addSyncGroup = <Button onClick={() => setSyncGroupForm({})}>Add sync group</Button>
+
   return (
     <>
       <StatusPanel
@@ -100,8 +104,8 @@ export default function VrrpPage() {
         )}
       </StatusPanel>
 
-      <LoadState loaded={loaded} isError={isError} error="Failed to load High Availability configuration.">
-        <Section title="Groups" action={<Button onClick={() => setGroupForm({})}>Add group</Button>}>
+      <LoadState loaded={loaded} isError={isError} error="Failed to load the high availability configuration.">
+        <Section title="Groups" action={addGroup}>
           <DataTable
             rows={groups}
             rowKey={(group) => group.name}
@@ -119,13 +123,14 @@ export default function VrrpPage() {
               )
             }}
             empty="No VRRP groups yet."
+            emptyAction={addGroup}
           />
         </Section>
 
         <Section
           title="Sync groups"
           help="The groups of a sync group change their state together, so that the same router serves all its networks. Conntrack-sync needs a sync group."
-          action={<Button onClick={() => setSyncGroupForm({})}>Add sync group</Button>}
+          action={addSyncGroup}
         >
           <DataTable
             rows={syncGroups}
@@ -143,6 +148,7 @@ export default function VrrpPage() {
               )
             }}
             empty="No sync groups yet."
+            emptyAction={addSyncGroup}
           />
         </Section>
 

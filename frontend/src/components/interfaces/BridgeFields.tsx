@@ -64,7 +64,7 @@ export function BridgeFields({ name, values, update, submitted, hasField }: Type
   function memberError(member: string) {
     if (!member) return submitted && 'Enter an interface.'
     if (member === 'lo') return "The loopback interface can't be a member."
-    if (values.members.filter((other) => other.name.trim() === member).length > 1) return 'Already in the list.'
+    if (values.members.filter((other) => other.name.trim() === member).length > 1) return 'Already in the list. Enter another one.'
   }
 
   return (
@@ -105,11 +105,11 @@ export function BridgeFields({ name, values, update, submitted, hasField }: Type
           const hasStp = stp || !!(member.priority || member.cost || member.bpduGuard || member.rootGuard)
           return (
             <Stack gap="xs">
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField
                   label="Interface"
                   required={isNew}
-                  disabled={!isNew}
+                  locked={!isNew}
                   placeholder="eth1"
                   suggestions={interfaces}
                   value={member.name}
@@ -147,7 +147,7 @@ export function BridgeFields({ name, values, update, submitted, hasField }: Type
                 </>
               )}
               {hasStp && (
-                <SimpleGrid cols={3} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
                   <TextField
                     label="STP priority"
                     inputMode="numeric"
@@ -213,7 +213,7 @@ export function BridgeOptions(props: TypeFieldsProps<BridgeValues>) {
       <CommonOptions {...props} />
       {(values.stp || !isStpEmpty) && (
         <OptionalFieldset legend="Spanning tree options" empty={isStpEmpty}>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Priority of the bridge"
               inputMode="numeric"
@@ -271,7 +271,7 @@ export function BridgeOptions(props: TypeFieldsProps<BridgeValues>) {
         </Stack>
       </OptionalFieldset>
       <OptionalFieldset legend="Other bridge options" empty={!values.aging && !values.vlanProtocol}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Forget devices after (seconds)"
             inputMode="numeric"

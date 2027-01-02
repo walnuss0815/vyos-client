@@ -248,7 +248,7 @@ function ClientFields({ radiusServers, ...form }: FormState<Connection> & { radi
                     <TextField
                       label="User name"
                       required={isNew}
-                      disabled={!isNew}
+                      locked={!isNew}
                       value={user.name}
                       onChange={(name) => change({ name })}
                       error={isNew && (submitted || user.name) && newNameError(user.name, others)}

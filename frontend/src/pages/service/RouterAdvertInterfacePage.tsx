@@ -68,7 +68,7 @@ export default function RouterAdvertInterfacePage() {
                 {(form.values.ignoredPrefixes.length > 0 ||
                   form.values.prefixes.some(({ prefix }) => prefix.trim() === '::/64')) && (
                   <ListField
-                    label="Leave out for ::/64"
+                    label='Leave out for ::/64'
                     placeholder="none"
                     value={form.values.ignoredPrefixes}
                     onChange={(value) => form.update('ignoredPrefixes', value)}

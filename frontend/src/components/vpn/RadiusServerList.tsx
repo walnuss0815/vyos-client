@@ -59,9 +59,9 @@ export default function RadiusServerList({
         { label: 'Port', render: (server) => server.port || defaultPort },
         { label: 'Key', render: (server) => (server.isSet.key ? 'set' : 'none') },
       ]}
+      isDisabled={(server) => server.disabled}
       badges={(server) => (
         <>
-          {server.disabled && <Badge color="gray">Disabled</Badge>}
           {canSkipAccounting && server.noAccounting && <Badge color="gray">No accounting</Badge>}
           {server.backup && <Badge color="gray">Backup</Badge>}
         </>

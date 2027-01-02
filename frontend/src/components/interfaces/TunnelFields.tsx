@@ -89,7 +89,7 @@ export function TunnelFields(props: Props) {
           ::/0 through {name || 'this interface'}.
         </Text>
       )}
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SuggestField
           label="Local address"
           placeholder={kind?.overIpv6 ? '2001:db8::1' : '192.0.2.1'}
@@ -173,7 +173,7 @@ export function TunnelOptions(props: Props) {
               hint="Ignores the DF mark of the packets in the tunnel."
             />
           )}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             {shows('ttl') && (
               <TextField
                 label="Time to live (TTL)"
@@ -232,7 +232,7 @@ export function TunnelOptions(props: Props) {
       </OptionalFieldset>
       {shows('erspanVersion') && (
         <OptionalFieldset legend="ERSPAN" empty={isErspanEmpty}>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SelectField
               label="Version"
               options={['1', '2']}
@@ -267,7 +267,7 @@ export function TunnelOptions(props: Props) {
       )}
       {(shows('prefix6rd') || relayPrefix6rd) && (
         <OptionalFieldset legend="6rd" empty={!prefix6rd && !relayPrefix6rd}>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="IPv6 prefix of the provider"
               placeholder="2001:db8::/32"

@@ -55,6 +55,7 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
       saved={leakings}
       committed={leakings.committed}
       toOps={(before, after) => bgpLeakingsToOps(root, before, after)}
+      long
     >
       {({ values, update, hasField }) => {
         const srv6 = (changed: Partial<BgpLeakings['srv6']>) => update('srv6', { ...values.srv6, ...changed })
@@ -130,7 +131,7 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
               <LocatorNote />
             </OptionGroup>
             {lost.length > 0 && (
-              <Alert color="yellow" py="xs">
+              <Alert color="red" py="xs">
                 After the commit, {lost.join(' and ')} are gone{advice}
               </Alert>
             )}

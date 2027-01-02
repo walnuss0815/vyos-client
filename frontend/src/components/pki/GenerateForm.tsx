@@ -140,7 +140,7 @@ export default function GenerateForm({ target, entries, onClose }: GenerateFormP
               hint="All names and addresses under which a server is reached. Browsers ignore the common name."
             />
           )}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Days"
               required

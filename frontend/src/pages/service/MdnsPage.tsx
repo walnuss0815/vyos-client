@@ -63,7 +63,7 @@ function MdnsForm({ config, onClose }: { config: QueuedNode<MdnsRepeaterConfig>;
                 error={submitted && interfacesError(values.interfaces)}
                 hint="Devices in these networks find each other's services, such as printers. Every interface needs an address."
               />
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SelectField
                   label="IP version"
                   options={MDNS_IP_VERSIONS}

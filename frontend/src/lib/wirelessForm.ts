@@ -483,7 +483,7 @@ export function wirelessErrors(values: WirelessValues): Errors {
     maxStations: numberError(values.maxStations, 1, 2007),
     lessPower: numberError(values.lessPower, 0, 255),
     // VyOS counts bytes, so an umlaut counts twice.
-    ssid: new TextEncoder().encode(ssid.trim()).length > 32 ? 'Too long, at most 32 characters.' : undefined,
+    ssid: new TextEncoder().encode(ssid.trim()).length > 32 ? 'Enter at most 32 characters.' : undefined,
   }
   if (isAp && !errors.channel && !['', 'custom', ...widthsFor(radio, channel)].includes(width)) {
     errors.width = 'Not possible with this channel.'

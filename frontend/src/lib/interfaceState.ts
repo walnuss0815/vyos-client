@@ -71,19 +71,21 @@ export const bridgePortState = ({ adminState, bridgePort }: NetworkInterface) =>
 export const isUp = ({ adminState, operState }: NetworkInterface) =>
   adminState === 'up' && !['down', 'lowerlayerdown'].includes(operState)
 
-/** What the live state shows for an interface, such as "up" in green. A tunnel
- * says "unknown": it shows "up" in grey, as nothing tells if the other side
+/** What the live state shows for an interface, such as "Up" in green. A tunnel
+ * says "unknown": it shows "Up" in gray, as nothing tells if the other side
  * answers. A mobile connection never says "up" either: it is connected if it
  * has a global address, like on its own page. */
 export function describeInterfaceState({ name, adminState, operState, addresses }: NetworkInterface) {
-  if (adminState === 'down' || operState === 'down') return { label: 'down', color: 'red' }
+  if (adminState === 'down') return { label: 'Disabled', color: 'gray' }
+  if (operState === 'down' || operState === 'lowerlayerdown') return { label: 'Down', color: 'red' }
   if (/^wwan\d/.test(name)) {
     return addresses.some(({ scope }) => scope === 'global')
-      ? { label: 'up', color: 'green' }
-      : { label: 'not connected', color: 'red' }
+      ? { label: 'Up', color: 'green' }
+      : { label: 'Not connected', color: 'red' }
   }
-  if (operState === 'up') return { label: 'up', color: 'green' }
-  return { label: operState === 'unknown' ? 'up' : operState, color: 'gray' }
+  if (operState === 'up') return { label: 'Up', color: 'green' }
+  const label = operState === 'unknown' ? 'Up' : operState.charAt(0).toUpperCase() + operState.slice(1)
+  return { label, color: 'gray' }
 }
 
 /** The errors of an interface since it came up, in both directions. */

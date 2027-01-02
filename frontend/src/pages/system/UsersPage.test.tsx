@@ -90,7 +90,7 @@ describe('UsersPage', () => {
   })
 
   it.each([
-    ['admin', 'admin already exists.'],
+    ['admin', 'admin already exists. Enter another one.'],
     ['a b', 'Use only letters, digits, dots, - and _.'],
   ])('rejects the name %s', async (name, error) => {
     await openForm('Add user')
@@ -144,6 +144,18 @@ describe('UsersPage', () => {
     expect(queuedOps()).toHaveLength(1)
     await click('Delete')
     await waitFor(() => expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: userPath('admin') }))
+  })
+
+  it('asks before it disables your own user', async () => {
+    renderWithProviders(<UsersPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Enable user guest' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: userPath('guest', 'disable') }])
+
+    await click('Disable user admin')
+    expect(screen.getByRole('dialog', { name: 'Disable user admin?' })).toHaveTextContent(/you can't sign in any more/)
+    expect(queuedOps()).toHaveLength(1)
+    await click('Disable')
+    expect(queuedOps().at(-1)).toEqual({ op: 'set', path: userPath('admin', 'disable') })
   })
 
   describe('one-time codes', () => {

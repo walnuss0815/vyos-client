@@ -88,7 +88,7 @@ describe('PolicyRoutesPage', () => {
     await click('Queue changes')
     expect(screen.getByText('Enter a name.')).toBeInTheDocument()
     await fill(field('Name'), 'LAN')
-    expect(screen.getByText('LAN already exists.')).toBeInTheDocument()
+    expect(screen.getByText('LAN already exists. Enter another one.')).toBeInTheDocument()
     await fill(field('Name'), 'GUESTS')
     await userEvent.type(choice('Interfaces'), 'eth2{Enter}')
     await click('Queue changes')

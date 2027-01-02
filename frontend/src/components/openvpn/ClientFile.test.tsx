@@ -121,7 +121,7 @@ it.each([
 ])('shows nothing of it if %s', async (_, generate, tls) => {
   vtun0.tls = { certificate: 'vpn', ...tls }
   setUp({ generate })
-  await screen.findByRole('button', { name: 'Add client settings' })
+  await screen.findAllByRole('button', { name: 'Add client settings' })
   await waitFor(() => expect(screen.queryByLabelText('Loading')).not.toBeInTheDocument())
   expect(screen.queryByRole('button', BUTTON)).not.toBeInTheDocument()
 })

@@ -29,7 +29,7 @@ export default function ProposalsField({ kind, value, onChange, hasField }: Prop
   function numberError(input: string) {
     const number = input.trim()
     if (!/^\d+$/.test(number)) return 'Enter a number.'
-    if (value.filter((proposal) => proposal.number.trim() === number).length > 1) return 'Already in the list.'
+    if (value.filter((proposal) => proposal.number.trim() === number).length > 1) return 'Already in the list. Enter another one.'
   }
 
   return (
@@ -49,7 +49,7 @@ export default function ProposalsField({ kind, value, onChange, hasField }: Prop
               label="Number"
               inputMode="numeric"
               required={isNew}
-              disabled={!isNew}
+              locked={!isNew}
               {...field('number')}
               error={isNew && numberError(proposal.number)}
               hint="The other side gets the proposals in this order."

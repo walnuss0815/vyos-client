@@ -78,7 +78,7 @@ export function PppoeOptions(props: Props) {
   return (
     <>
       <OptionalFieldset legend="Packet size (MTU)" empty={!mtu && !mru}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="MTU"
             inputMode="numeric"
@@ -125,7 +125,7 @@ export function PppoeOptions(props: Props) {
             {...field('onDemand')}
             hint="Waits for the first packet to the internet."
           />
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Disconnect without traffic after (seconds)"
               inputMode="numeric"
@@ -151,7 +151,7 @@ export function PppoeOptions(props: Props) {
       </OptionalFieldset>
 
       <OptionalFieldset legend="Choose the provider" empty={!serviceName && !concentrator && !hostUniq}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Service name"
             placeholder="any"
@@ -177,7 +177,7 @@ export function PppoeOptions(props: Props) {
       </OptionalFieldset>
 
       <OptionalFieldset legend="Fixed addresses" empty={!localAddress && !remoteAddress}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Own address"
             placeholder="from the provider"

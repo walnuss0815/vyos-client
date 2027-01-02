@@ -101,7 +101,7 @@ describe('GeneralPage', () => {
     await open()
     await click('Edit host name fileserver')
     const drawer = within(await screen.findByRole('dialog'))
-    expect(drawer.getByRole('textbox', { name: 'Host name' })).toBeDisabled()
+    expect(drawer.getByRole('textbox', { name: 'Host name' })).toHaveAttribute('readonly')
     await userEvent.click(drawer.getByRole('button', { name: 'Remove files' }))
     await userEvent.click(drawer.getByRole('button', { name: 'Queue changes' }))
     expect(queuedOps()).toEqual([{ op: 'delete', path: mapping('fileserver', 'alias'), value: 'files' }])

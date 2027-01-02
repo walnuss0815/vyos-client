@@ -298,7 +298,7 @@ export function joinError(joins: PimJoin[], index: number, version: PimVersion):
   const { ipv6 } = PIM[version]
   const group = joins[index].group.trim()
   if (!group) return
-  if (joins.some((other, i) => i < index && other.group.trim() === group)) return 'Already in the list.'
+  if (joins.some((other, i) => i < index && other.group.trim() === group)) return 'Already in the list. Enter another one.'
   const invalid = ipAddressError(group, ipv6 ? 'IPv6' : 'IPv4')
   if (invalid) return invalid
   if (ipv6 && !isMulticast(group)) return 'Multicast groups start with ff.'

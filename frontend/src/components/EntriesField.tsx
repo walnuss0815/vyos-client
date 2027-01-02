@@ -1,12 +1,15 @@
-import { ActionIcon, Button, Fieldset, Input, Paper, Stack, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Input, Paper, Stack, Text, Tooltip } from '@mantine/core'
 import IconPlus from '@tabler/icons-react/icons/IconPlus'
 import IconX from '@tabler/icons-react/icons/IconX'
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { onEnter } from '../lib/onEnter'
+import Fieldset from './Fieldset'
 
 interface EntriesFieldProps<E> {
   legend: string
+  /** See Fieldset. */
+  help?: string
   /** What one entry is, such as "next hop". */
   entryName: string
   entries: E[]
@@ -18,7 +21,7 @@ interface EntriesFieldProps<E> {
   /** For an option that the router lacks, see fieldOf. */
   hidden?: boolean
   /** The fields of one entry. The one with its name or number has to be
-   * `disabled` unless `isNew`: for VyOS, another name is another entry, and
+   * `locked` unless `isNew`: for VyOS, another name is another entry, and
    * the options that the form doesn't know would be lost. */
   children: (entry: E, update: (values: Partial<E>) => void, isNew: boolean) => ReactNode
 }
@@ -27,6 +30,7 @@ interface EntriesFieldProps<E> {
  * hops of a route. Enter in a text field adds an entry. */
 export default function EntriesField<E extends object>({
   legend,
+  help,
   entryName,
   entries,
   onChange,
@@ -64,7 +68,7 @@ export default function EntriesField<E extends object>({
   }
 
   return (
-    <Fieldset legend={legend}>
+    <Fieldset legend={legend} help={help}>
       <Stack gap="xs" align="stretch">
         {entries.length === 0 && (
           <Text size="xs" c="dimmed">

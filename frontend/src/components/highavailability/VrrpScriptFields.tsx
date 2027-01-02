@@ -26,7 +26,7 @@ export default function VrrpScriptFields({ values, onChange, hasField, healthChe
         legend="Health check"
         empty={!healthPing && !healthScript && !healthFailureCount && !healthInterval && !healthTimeout}
       >
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Ping address"
             {...field('healthPing')}
@@ -68,7 +68,7 @@ export default function VrrpScriptFields({ values, onChange, hasField, healthChe
         legend="Scripts to run on a change"
         empty={!scriptMaster && !scriptBackup && !scriptFault && !scriptStop}
       >
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Becomes master"
             placeholder="/config/scripts/master.sh"

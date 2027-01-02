@@ -133,7 +133,7 @@ function CAForm({ ca, cas, onClose }: CAFormProps) {
             label="Name"
             required={!ca}
             data-autofocus={ca ? undefined : true}
-            disabled={!!ca}
+            locked={!!ca}
             value={nameInput}
             onChange={setNameInput}
             error={!ca && (submitted || name) && (newNameError(name, cas) ?? pkiNameError(name))}

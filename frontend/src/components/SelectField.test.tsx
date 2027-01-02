@@ -10,3 +10,12 @@ it('shows a value that it does not know', () => {
   expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveDisplayValue('1234')
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Default', '9600', '1234'])
 })
+
+it('shows the label of a locked value as text that can only be read', () => {
+  renderWithProviders(
+    <SelectField label="Type" options={['a']} labels={{ a: 'First' }} empty="None" value="a" onChange={() => {}} locked />,
+  )
+  const field = screen.getByRole('textbox', { name: 'Type' })
+  expect(field).toHaveValue('First')
+  expect(field).toHaveAttribute('readonly')
+})

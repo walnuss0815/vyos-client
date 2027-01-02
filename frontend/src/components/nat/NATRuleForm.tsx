@@ -122,7 +122,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                 <TextField
                   label="Rule number"
                   inputMode="numeric"
-                  disabled={!!rule}
+                  locked={!!rule}
                   value={ruleNumber}
                   onChange={setRuleNumber}
                   error={!rule && ruleNumberError(ruleNumber, rules)}
@@ -179,7 +179,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
 
           <Fieldset legend="Translation">
             <Stack gap="xs">
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField
                   label="Translation address"
                   placeholder="unchanged"
@@ -312,7 +312,7 @@ function MatchFields({ legend, kind, values, onChange }: MatchFieldsProps) {
   return (
     <OptionalFieldset legend={legend} empty={Object.values(values).every((value) => value === '')}>
       <Stack gap="xs">
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           {natKind(kind).isIpv6 ? (
             <Ipv6MatchField legend={legend} kind={kind} {...field('address')} />
           ) : (

@@ -163,7 +163,8 @@ in `frontend/src/components/` and describe their props themselves.
 **Page**
 
 - `AreaLayout` is the frame of an area with title, help and tabs.
-  `AreaAction` puts the page's main button into it. Each service is an area
+  `AreaAction` puts the page's main button into it. `AreaHelp` shows the page's own
+  help there instead of that of the area. Each service is an area
   of its own with the way `back` to the list, see
   [ServiceLayout](../frontend/src/pages/service/ServiceLayout.tsx). A page
   with several lists has a `Section` for each, with its own button
@@ -180,8 +181,8 @@ in `frontend/src/components/` and describe their props themselves.
   are `badges`. Set a `limit` and offer a filter if there can be thousands of
   rows ([example](../frontend/src/components/RoutesTable.tsx)).
 - `RowAction` and `DeleteAction` are the buttons of a row. A row queued
-  for deletion has no edit button. `DisableAction` disables or enables a row. If deleting it can lock the user out,
-  pass a `warning` to `DeleteAction` and `EntryPage`: they then ask first.
+  for deletion has no edit button. `DisableAction` disables or enables a row. If one of them
+  can lock the user out, pass a `warning` to it, and to `EntryPage`: it then asks first.
 - `EntryCards` shows a card for each entry, with an `embedded` `DataTable`
   inside. Name and options of the entry have a drawer, and each row has one
   of its own. A new card is there before the commit, so its rows can be
@@ -220,7 +221,10 @@ in `frontend/src/components/` and describe their props themselves.
   VyOS has no status then. See "Live state" below.
 - `EntryList` is a section with a table and `EntryDrawer` the form of its
   entries, for lists that need nothing special
-  ([example](../frontend/src/pages/vpn/IpsecCryptoPage.tsx)).
+  ([example](../frontend/src/pages/vpn/IpsecCryptoPage.tsx)). With `main`, its
+  add button is in the header of the page, and without a `title`, it is no section.
+  `isDisabled` adds the badge and the button to disable a row.
+- `EmptyState` is for a page that has nothing to show, such as while another service is off.
 - `InterfaceForm` is the drawer of all types of interfaces, and
   `InterfaceOptionFields` the groups of options that most of them share, such as
   MSS, IPv4 and IPv6. `DhcpClientFields` are those for DHCP and prefixes from a
@@ -310,12 +314,14 @@ in `frontend/src/components/` and describe their props themselves.
 - Lists are part of the form and are queued with it. Everything can be
   entered in one go, also for a new entry.
 - In `EntriesField`, the name or number of an existing entry stays
-  `disabled` (`isNew`). For numbered entries, `blank` returns the next
+  `locked` (`isNew`). For numbered entries, `blank` returns the next
   free number.
 - Put new suggestions into a hook like
   [useVrfNames.ts](../frontend/src/hooks/useVrfNames.ts).
-- `data-autofocus` marks the first field of a drawer. Leave it out with
-  `undefined`: `false` counts as set.
+- A drawer starts on its first field that can be changed. `data-autofocus` marks another
+  one. Leave it out with `undefined`: `false` counts as set.
+- `locked` shows the name of an existing entry in a `TextField`, `SuggestField` or
+  `SelectField`. Warnings of a `FormDrawer` are red with `danger`.
 
 **Options that the router lacks**
 

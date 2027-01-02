@@ -10,8 +10,8 @@ export function useOwnContainer() {
 
   return {
     ownName,
-    /** The warning for deleting a container, if it needs one. */
-    deleteWarning(name: string): string | undefined {
+    /** The warning for deleting or disabling a container, if it needs one. */
+    lossWarning(name: string): string | undefined {
       if (!ownName) return `If this is the container that this app runs in, you lose access to it. ${LOSS}`
       if (name === ownName) return `This app runs in this container. ${LOSS}`
     },

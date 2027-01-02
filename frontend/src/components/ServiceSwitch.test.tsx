@@ -102,6 +102,24 @@ describe('ServiceSwitch', () => {
     expect(state().getByText('On')).toBeInTheDocument()
   })
 
+  it('keeps the focus in its bar when the button that was used is gone', async () => {
+    renderWithProviders(<Page />)
+    await click('Switch on relay')
+    expect(screen.getByRole('button', { name: 'Pause relay' })).toHaveFocus()
+    await click('Remove relay')
+    await click('Remove')
+    expect(screen.getByRole('button', { name: 'Switch on relay' })).toHaveFocus()
+  })
+
+  it('keeps the focus in its bar after a removal and its undo', async () => {
+    renderWithProviders(<Page relay={{}} />)
+    await click('Remove relay')
+    await click('Remove')
+    expect(screen.getByRole('button', { name: 'Restore relay' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Pause relay' })).toHaveFocus()
+  })
+
   it('drops a new service from the queue', async () => {
     renderWithProviders(<Page />)
     await click('Switch on relay')
@@ -120,4 +138,28 @@ it('is scrolled to if the address names it', () => {
   renderWithProviders(<Page />, { route: '/service#relay' })
   expect(scrolled).toHaveBeenCalledOnce()
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+})
+
+it('keeps the focus away from the buttons of another service', async () => {
+  const on = { enabled: true, disabled: false, committed: { enabled: true, disabled: false } }
+  function Two() {
+    const changes = usePendingChangesStore((s) => s.changes)
+    const isRemoved = (name: string) => changes.some(({ op }) => op.op === 'delete' && op.path.at(-1) === name)
+    return (
+      <main id="content" tabIndex={-1}>
+        {['a', 'b'].map((name) => (
+          <ServiceSwitch
+            key={name}
+            name={name}
+            path={['service', name]}
+            service={isRemoved(name) ? { ...on, enabled: false, queued: 'deleted' } : on}
+          />
+        ))}
+      </main>
+    )
+  }
+  renderWithProviders(<Two />)
+  await click('Remove b')
+  await click('Remove')
+  expect(screen.getByRole('button', { name: 'Restore b' })).toHaveFocus()
 })

@@ -82,7 +82,7 @@ export function WirelessFields(props: Props) {
 
   return (
     <>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField label="Role" options={Object.keys(TYPES).slice(0, 2)} labels={TYPES} empty="Default (only listens)" {...field('type')} />
         {(!!type && type !== 'monitor') || ssid ? (
           <TextField
@@ -136,7 +136,7 @@ export function WirelessFields(props: Props) {
         />
       </SimpleGrid>
       {(type === 'access-point' || type === 'station' || protection) && (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SelectField
             label="Protection"
             options={Object.keys(PROTECTIONS).filter((option) =>
@@ -213,7 +213,7 @@ export function WirelessOptions(props: Props) {
     <>
       {(type === 'station' || username || values.bssid) && (
         <OptionalFieldset legend="Company network or certain access point" empty={!username && !values.bssid}>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="User name"
               {...field('username')}
@@ -238,7 +238,7 @@ export function WirelessOptions(props: Props) {
               {...field('isolated')}
               hint="They reach the internet, but not each other. Good for guests."
             />
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <SelectField
                 label="Devices"
                 options={['deny']}
@@ -296,7 +296,7 @@ export function WirelessOptions(props: Props) {
       {((isAp && wpa) || !noProtection) && (
         <OptionalFieldset legend="Encryption in detail" empty={noProtection}>
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <SelectField
                 label="Protect management frames"
                 options={['optional', 'required']}
@@ -352,7 +352,7 @@ export function WirelessOptions(props: Props) {
             >
               {(server, change, isNew) => (
                 <Stack gap="xs">
-                  <SimpleGrid cols={2} spacing="xs">
+                  <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                     <EntryNameField
                       label="Address"
                       names={radiusServers.map(({ address }) => address)}

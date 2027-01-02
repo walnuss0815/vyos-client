@@ -85,7 +85,7 @@ export default function OspfAuthenticationFields({
                 <TextField
                   label="Key ID"
                   inputMode="numeric"
-                  disabled={!isNew}
+                  locked={!isNew}
                   value={key.id}
                   onChange={(id) => updateKey({ id })}
                   error={keyIdError(key.id, keys.indexOf(key))}
@@ -110,7 +110,7 @@ export default function OspfAuthenticationFields({
         </EntriesField>
       )}
       {saved && neighborsOn && changesOspfPassword(saved, values) && (
-        <Alert color="yellow" py="xs">
+        <Alert color="red" py="xs">
           {settingsLossWarning(neighborsOn)}
         </Alert>
       )}

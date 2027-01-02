@@ -55,7 +55,7 @@ export default function WanInterfaceForm({ entry, interfaces, onClose }: WanInte
               }
               hint="The provider's router. With dhcp, it is the one that the interface gets by DHCP or PPPoE."
             />
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Failures"
                 inputMode="numeric"
@@ -113,17 +113,17 @@ function CheckFields({ check, change, submitted, isNew, isTwice }: CheckFieldsPr
   const usesScript = check.type === 'user-defined'
 
   return (
-    <SimpleGrid cols={2} spacing="xs">
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
       <TextField
         label="Number"
         inputMode="numeric"
         required={isNew}
-        disabled={!isNew}
+        locked={!isNew}
         {...field('number')}
         error={
           isNew &&
           ((!check.number.trim() && 'Enter a number.') ||
-            (isTwice && 'Already in the list.') ||
+            (isTwice && 'Already in the list. Enter another one.') ||
             numberError(check.number, 0, 4294967295))
         }
         hint="All checks have to succeed."

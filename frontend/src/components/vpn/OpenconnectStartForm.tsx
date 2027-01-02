@@ -1,4 +1,4 @@
-import { Fieldset, Stack, Text } from '@mantine/core'
+import { Fieldset, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useOps } from '../../hooks/useOps'
 import { USERS_NODE } from '../../lib/vpnAuthForm'
@@ -78,9 +78,6 @@ export default function OpenconnectStartForm({ onClose }: { onClose: () => void 
             </Fieldset>
             <OpenconnectTlsFields {...form} />
             <SubnetField {...form} />
-            <Text size="xs" c="dimmed">
-              You find all other settings and more users on the page afterwards, also before you commit.
-            </Text>
           </Stack>
         )
       }}

@@ -67,7 +67,7 @@ describe('GroupsPage', () => {
     expect(field('Name')).toHaveAccessibleDescription('Enter a name.')
     expect(choice('Members')).toHaveAccessibleDescription('Enter at least one member.')
     await fill(field('Name'), ' SERVERS ')
-    expect(field('Name')).toHaveAccessibleDescription('SERVERS already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('SERVERS already exists. Enter another one.')
     await fill(field('Name'), 'a b')
     expect(field('Name')).toHaveAccessibleDescription(/^Use only letters/)
     await userEvent.type(choice('Members'), '10.0.0.0/24{Enter}')

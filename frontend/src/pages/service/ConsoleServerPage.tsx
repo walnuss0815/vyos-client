@@ -106,7 +106,7 @@ function DeviceForm({ device, devices, onClose }: DeviceFormProps) {
     if (!/^(ttyS\d+|usb\d+b.*p.*)$/.test(name)) return 'Enter a name like ttyS0 or usb0b1.2p1.0.'
     const existing = devices.find((other) => other.name === name)
     if (existing?.queued === 'deleted') return `Commit the deletion of ${name} before you add it again.`
-    if (existing) return `${name} already exists.`
+    if (existing) return `${name} already exists. Enter another one.`
   }
 
   function aliasError() {
@@ -137,7 +137,7 @@ function DeviceForm({ device, devices, onClose }: DeviceFormProps) {
             label="Device"
             required={!device}
             data-autofocus={device ? undefined : true}
-            disabled={!!device}
+            locked={!!device}
             placeholder="ttyS0"
             value={nameInput}
             onChange={setNameInput}
@@ -150,7 +150,7 @@ function DeviceForm({ device, devices, onClose }: DeviceFormProps) {
             {...field('description')}
             error={descriptionError(values.description)}
           />
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SelectField
               label="Speed"
               required
@@ -164,7 +164,7 @@ function DeviceForm({ device, devices, onClose }: DeviceFormProps) {
             <SelectField label="Data bits" options={['7', '8']} empty="Default (8)" {...field('dataBits')} />
             <SelectField label="Stop bits" options={['1', '2']} empty="Default (1)" {...field('stopBits')} />
           </SimpleGrid>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Alias"
               {...field('alias')}

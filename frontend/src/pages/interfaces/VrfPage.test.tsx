@@ -213,7 +213,7 @@ describe('VrfPage', () => {
   })
 
   it.each([
-    ['green', { op: 'set' as const, path: ['vrf', 'name', 'green', 'table'], value: '300' }, 'VRF green already exists.'],
+    ['green', { op: 'set' as const, path: ['vrf', 'name', 'green', 'table'], value: '300' }, 'VRF green already exists. Enter another one.'],
     ['red', { op: 'delete' as const, path: ['vrf', 'name', 'red'] }, /commit the deletion of vrf red/i],
   ])('treats the queued name %s as taken', async (name, op, error) => {
     usePendingChangesStore.getState().add({ op, label: '' })
@@ -234,7 +234,7 @@ describe('VrfPage', () => {
   it('changes the options of a VRF, but not its table', async () => {
     renderWithProviders(<VrfPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Edit VRF blue' }))
-    expect(screen.getByRole('textbox', { name: 'Routing table ID' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Routing table ID' })).toHaveAttribute('readonly')
     await fill(screen.getByRole('textbox', { name: 'Description' }), 'Guests')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Disabled' }))
     expect(screen.getByText(/you lose access to this app/)).toBeInTheDocument()
@@ -278,7 +278,7 @@ describe('VrfPage', () => {
   it.each([
     ['green', 'not-a-number', 'Must be a whole number.'],
     ['invalid name', '300', /use only letters/i],
-    ['red', '300', 'VRF red already exists.'],
+    ['red', '300', 'VRF red already exists. Enter another one.'],
   ])('rejects name "%s" with routing table "%s"', async (name, table, error) => {
     const user = await openForm()
     await user.keyboard(name)

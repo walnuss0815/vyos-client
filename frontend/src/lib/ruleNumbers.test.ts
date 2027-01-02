@@ -16,7 +16,7 @@ it.each([
   ['0', 'Enter a number from 1 to 999999.'],
   ['1000000', 'Enter a number from 1 to 999999.'],
   ['1a', 'Enter a number from 1 to 999999.'],
-  ['10', 'Rule 10 already exists.'],
+  ['10', 'Rule 10 already exists. Enter another one.'],
   ['30', 'Commit the deletion of rule 30 before you use the number again.'],
 ])('checks the number "%s"', (number, error) => {
   expect(ruleNumberError(number, [{ number: '10' }, { number: '30', queued: 'deleted' }])).toBe(error)

@@ -88,7 +88,7 @@ it('makes an address and a prefix of the same device static in one reservation',
   expect(screen.getByRole('row', { name: /2001:db8::100 Static New/ })).toBeInTheDocument()
 
   await click('Make static 2001:db8:9::/56')
-  expect(screen.getByRole('textbox', { name: 'Host name' })).toBeDisabled()
+  expect(screen.getByRole('textbox', { name: 'Host name' })).toHaveAttribute('readonly')
   await click('Queue changes')
   expect(usePendingChangesStore.getState().changes.map((change) => change.op)).toEqual([
     ...first,

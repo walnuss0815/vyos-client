@@ -1,4 +1,4 @@
-import { Alert, Badge, SimpleGrid } from '@mantine/core'
+import { Alert, SimpleGrid } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import type { Column } from '../../components/DataTable'
 import InterfaceField from '../../components/InterfaceField'
@@ -95,7 +95,8 @@ export default function IpsecRemoteAccessPage() {
         rows={connections}
         path={connectionPath}
         columns={columns}
-        badges={(connection) => connection.disabled && <Badge color="gray">Disabled</Badge>}
+        isDisabled={(connection) => connection.disabled}
+        disableWarning={() => WARNING}
         actions={(connection) => <ProfileDownload connection={connection} onNotice={setNotice} />}
         warning={() => WARNING}
         form={(connection, onClose) => (

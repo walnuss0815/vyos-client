@@ -254,7 +254,7 @@ function LostNeighbors({
   if (!iface || iface.queued === 'new' || isIsisPassive(iface)) return
   if (values.passive) {
     return (
-      <Alert color="yellow" py="xs">
+      <Alert color="red" py="xs">
         {neighborLossWarning(`${area} routers on ${iface.name}`)}
       </Alert>
     )
@@ -266,7 +266,7 @@ function LostNeighbors({
     !!values.password
   return (
     isOther && (
-      <Alert color="yellow" py="xs">
+      <Alert color="red" py="xs">
         {settingsLossWarning(iface.name)}
       </Alert>
     )

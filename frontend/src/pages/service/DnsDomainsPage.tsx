@@ -1,8 +1,9 @@
-import { Alert, Anchor, Badge, Button, Text } from '@mantine/core'
+import { Anchor, Badge, Button, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
 import DeleteAction from '../../components/DeleteAction'
+import EmptyState from '../../components/EmptyState'
 import FilteredTable from '../../components/FilteredTable'
 import LoadState from '../../components/LoadState'
 import type { Column } from '../../components/DataTable'
@@ -35,11 +36,13 @@ export default function DnsDomainsPage() {
   const counts = new Map<string, number>()
   for (const { domain } of keptEntries(records)) counts.set(domain, (counts.get(domain) ?? 0) + 1)
 
+  const addButton = <Button onClick={() => setAdding(true)}>Add record</Button>
+
   return (
     <>
       {dnsForwarding.enabled && (
         <AreaAction>
-          <Button onClick={() => setAdding(true)}>Add record</Button>
+          {addButton}
         </AreaAction>
       )}
 
@@ -57,6 +60,7 @@ export default function DnsDomainsPage() {
                 <DeleteAction row={domain} path={ownDomainPath(domain.name)} target={`own domain ${domain.name}`} />
               )}
               empty="No own domains yet. The first record adds one."
+              emptyAction={addButton}
             />
             {!dnsForwarding.ignoreHostsFile && (
               <Text size="xs" c="dimmed" mt="xs">
@@ -73,13 +77,13 @@ export default function DnsDomainsPage() {
             )}
           </>
         ) : (
-          <Alert color="yellow" py="xs">
-            DNS forwarding is off, so nobody can ask for own records.{' '}
+          <EmptyState>
+            DNS forwarding is off.{' '}
             <Anchor component={Link} to="/service/dns-forwarding/settings" inherit>
               Switch it on
             </Anchor>{' '}
             first.
-          </Alert>
+          </EmptyState>
         )}
       </LoadState>
 
