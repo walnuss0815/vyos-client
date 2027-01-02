@@ -11,6 +11,7 @@ import {
   configValue,
   login,
   openDrawer,
+  openTab,
   queueDrawer,
   queueSettings,
   resetConfig,
@@ -26,7 +27,6 @@ const PKI = 'e2e-sstp'
 const TASK = ['system', 'task-scheduler', 'task', 'e2e-wifi-cards']
 const PASSWORD = 'e2e-wifi-password'
 const LOGIN = 'e2e-sstp-password'
-const MORE = '/interfaces/more'
 
 /** Runs modprobe on the router. VyOS starts a task within a minute. */
 const scheduleModprobe = (args: string) =>
@@ -103,7 +103,7 @@ const network = (page: Page, name: string) => page.getByRole('group', { name: `W
 /** Opens a page again until it shows the state. */
 async function waitForState(page: Page, path: string, check: () => Promise<void>) {
   await expect(async () => {
-    await page.goto(MORE + path)
+    await page.goto(path)
     await check()
   }).toPass({ timeout: 90_000 })
 }
@@ -120,7 +120,7 @@ test('connects a client to an access point, and changes and deletes both', async
   await login(page)
 
   const interfaces = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/interfaces')
-  await page.goto(`${MORE}/wireless`)
+  await page.goto('/interfaces/wireless')
   await expect(page.getByText('No Wi-Fi networks yet.')).toBeVisible()
   // A failed attempt can leave the cards behind.
   if (!(await (await interfaces).text()).includes('"hwsim0"')) {
@@ -145,7 +145,7 @@ test('connects a client to an access point, and changes and deletes both', async
   }
   const card = await firstCard()
 
-  await page.goto(`${MORE}/wireless`)
+  await page.goto('/interfaces/wireless')
   let drawer = await openDrawer(page, 'Add Wi-Fi network')
   await textField(drawer, 'Name').fill('wlan0')
   await textField(drawer, 'Network name (SSID)').fill('e2e net')
@@ -172,7 +172,7 @@ test('connects a client to an access point, and changes and deletes both', async
   await queueDrawer(drawer)
   await commitPendingChanges(page)
 
-  await waitForState(page, '/wireless', async () => {
+  await waitForState(page, '/interfaces/wireless', async () => {
     await expect(network(page, 'wlan0')).toContainText('On the air, 1 device', { timeout: 15_000 })
     await expect(network(page, 'wlan1')).toContainText('Connected')
   })
@@ -182,7 +182,7 @@ test('connects a client to an access point, and changes and deletes both', async
   await expect(page.locator('pre')).not.toContainText(PASSWORD)
 
   // On 5 GHz with 80 MHz, in a bridge, and with nearly all other options.
-  await page.goto(`${MORE}/wireless`)
+  await page.goto('/interfaces/wireless')
   drawer = await openDrawer(page, 'Edit Wi-Fi network wlan0')
   await drawer.getByRole('button', { name: 'Remove 10.97.1.1/24' }).click()
   await choiceField(drawer, 'Band').selectOption('5 GHz, Wi-Fi 5 (ac)')
@@ -209,15 +209,14 @@ test('connects a client to an access point, and changes and deletes both', async
   await commitPendingChanges(page)
 
   expect(await configValue('interfaces', 'wireless', 'wlan0', 'capabilities', 'vht', 'center-channel-freq', 'freq-1')).toBe('42')
-  await waitForState(page, '/wireless', async () => {
+  await waitForState(page, '/interfaces/wireless', async () => {
     await expect(network(page, 'wlan0')).toContainText('On the air, 1 device', { timeout: 15_000 })
     await expect(network(page, 'wlan0')).toContainText('in bridge br77')
   })
 
   await page.goto('/interfaces/bridge')
   await page.getByRole('button', { name: 'Delete bridge br77' }).click()
-  await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'More' }).click()
-  await page.getByRole('link', { name: 'Wi-Fi', exact: true }).click()
+  await openTab(page, 'Interfaces', 'Wi-Fi')
   await page.getByRole('button', { name: 'Delete Wi-Fi network wlan0' }).click()
   await page.getByRole('button', { name: 'Delete Wi-Fi network wlan1' }).click()
   await choiceField(country, 'Country').selectOption('Not set')
@@ -257,7 +256,7 @@ test('connects to an SSTP server, and commits a mobile connection and 802.1X', a
   const canSaveWwan = await vyosHas('interfaces', 'wireless', 'wlan0', 'security', 'wpa', 'password')
   await login(page)
 
-  await page.goto(`${MORE}/sstpc`)
+  await page.goto('/interfaces/sstpc')
   let drawer = await openDrawer(page, 'Add SSTP connection')
   await textField(drawer, 'Name').fill('sstpc7')
   await textField(drawer, 'Server').fill('127.0.0.1')
@@ -267,7 +266,7 @@ test('connects to an SSTP server, and commits a mobile connection and 802.1X', a
   await drawer.getByLabel('Password').fill(LOGIN)
   await queueDrawer(drawer)
 
-  await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'Ethernet' }).click()
+  await openTab(page, 'Interfaces', 'Ethernet')
   drawer = await openDrawer(page, 'Edit Ethernet port eth1')
   await drawer.getByRole('button', { name: 'Sign-in with a certificate (802.1X)' }).click()
   await choiceField(drawer, 'Certificate').selectOption(PKI)
@@ -275,8 +274,7 @@ test('connects to an SSTP server, and commits a mobile connection and 802.1X', a
   await queueDrawer(drawer)
 
   if (canSaveWwan) {
-    await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'More' }).click()
-    await page.getByRole('link', { name: 'Mobile (LTE and 5G)', exact: true }).click()
+    await openTab(page, 'Interfaces', 'Mobile')
     drawer = await openDrawer(page, 'Add mobile connection')
     await textField(drawer, 'Name').fill('wwan7')
     await textField(drawer, 'Access point (APN)').fill('internet')
@@ -288,7 +286,7 @@ test('connects to an SSTP server, and commits a mobile connection and 802.1X', a
   }
   await commitPendingChanges(page)
 
-  await waitForState(page, '/sstpc', () =>
+  await waitForState(page, '/interfaces/sstpc', () =>
     expect(tableRow(page, 'sstpc7')).toContainText(/Connected.*127\.0\.0\.1:8444.*10\.97\.8\.1\d/, { timeout: 8_000 }),
   )
   expect(await configValue('interfaces', 'ethernet', 'eth1', 'eapol', 'certificate')).toBe(PKI)
@@ -296,27 +294,26 @@ test('connects to an SSTP server, and commits a mobile connection and 802.1X', a
   await expect(page.locator('pre')).toContainText('sstpc7 authentication password')
   await expect(page.locator('pre')).not.toContainText(LOGIN)
 
-  await page.goto(`${MORE}/sstpc`)
+  await page.goto('/interfaces/sstpc')
   drawer = await openDrawer(page, 'Edit SSTP connection sstpc7')
   await textField(drawer, 'Password').fill('wrong-password')
   await drawer.getByRole('button', { name: 'MTU and VRF' }).click()
   await textField(drawer, 'MTU').fill('1400')
   await queueDrawer(drawer)
-  await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'Ethernet' }).click()
+  await openTab(page, 'Interfaces', 'Ethernet')
   drawer = await openDrawer(page, 'Edit Ethernet port eth1')
   await choiceField(drawer, 'Certificate').selectOption('No sign-in')
   await drawer.getByRole('button', { name: `Remove ${PKI}` }).click()
   await queueDrawer(drawer)
   if (canSaveWwan) {
-    await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'More' }).click()
-    await page.getByRole('link', { name: 'Mobile (LTE and 5G)', exact: true }).click()
+    await openTab(page, 'Interfaces', 'Mobile')
     await expect(tableRow(page, 'wwan7')).toContainText(/Disabled.*internet/)
     await page.getByRole('button', { name: 'Delete mobile connection wwan7' }).click()
   }
   await commitPendingChanges(page)
   expect(await configValue('interfaces', 'ethernet', 'eth1', 'eapol', 'certificate')).toBeUndefined()
 
-  await waitForState(page, '/sstpc', () => expect(tableRow(page, 'sstpc7')).toContainText('Not connected', { timeout: 8_000 }))
+  await waitForState(page, '/interfaces/sstpc', () => expect(tableRow(page, 'sstpc7')).toContainText('Not connected', { timeout: 8_000 }))
   await page.getByRole('button', { name: 'Delete SSTP connection sstpc7' }).click()
   await commitPendingChanges(page)
   await expect(page.getByText('No SSTP connections yet.')).toBeVisible()

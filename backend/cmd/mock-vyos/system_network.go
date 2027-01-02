@@ -3,7 +3,7 @@ package main
 import "github.com/walnuss0815/vyos-client/backend/internal/testutil"
 
 // seedSystemNetwork adds connection tracking, the export of flow data and the
-// IP options, which are also below System > More.
+// IP options, which also have pages under System.
 func seedSystemNetwork(fake *testutil.FakeVyOS) {
 	system := at(fake.Config, "system")
 

@@ -154,10 +154,10 @@ that is down, a red bar below every page says so. It opens to a list with links.
   For the internet connection, choose `dhcp` as the address of a port or VLAN, or
   add a PPPoE connection. Both can ask the provider for IPv6 addresses and give
   each of your networks a part of them.
-  **More** lists the types that are needed less often: tunnels without encryption
+  The last tabs are the types that are needed less often: tunnels without encryption
   (GRE, IPIP, 6in4 from a tunnel broker, VXLAN, GENEVE and L2TPv3), MACsec to encrypt
   a cable, VTI for IPsec, virtual cards and cables, Wi-Fi, mobile modems and an SSTP
-  client. The list says what each is for.
+  client.
   For Wi-Fi, choose the country first. The page shows which devices are connected. To
   have Wi-Fi and LAN in one network, put both into a bridge.
   After you have added the tunnel of a broker, add the static route `::/0` through it.
@@ -171,7 +171,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
   For a second internet line that takes over when the first one fails, add a failover
   route: give each line an address on the internet to check, a different one for each,
   and a source NAT rule.
-  **More** has BFD, which notices within a second that a neighbor is gone, and the IGMP
+  BFD notices within a second that a neighbor is gone. Devices at home may need the IGMP
   proxy, which brings the TV channels of your provider (IPTV) into your networks. The
   page of the proxy names the firewall rules it needs. RIP, RIPng, IS-IS, OpenFabric,
   Babel and RPKI are there too, but a home network rarely needs them. RPKI only changes
@@ -183,7 +183,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
   HAProxy spreads incoming requests over several servers.
 - **QoS** — policies, the interfaces that use them, and match groups. Shows how
   much each class of a Shaper or CAKE policy sends and drops. To shape downloads too,
-  redirect them to an input interface (Interfaces, More), which explains the steps.
+  redirect them to an input interface (Interfaces > Input), which explains the steps.
 - **High Availability** — VRRP, virtual servers and conntrack-sync.
 
 **Security**
@@ -210,7 +210,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
   providers: many customers share a few addresses, each with ports of its own.
   Translations lists on request the connections that the router translates now, by
   kind, address, port and protocol, with their traffic if that is turned on under
-  System > More > Connection tracking.
+  System > Connection Tracking.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings), DMVPN
   with its hubs and spokes, L2TP, PPTP, SSTP and OpenConnect. Certificates and
   keys come from PKI, also those that are only queued yet. Shows which tunnels are up and who is
@@ -242,7 +242,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
   other settings than the rest.
   NTP shows whether the clock is in sync, Dynamic DNS the last result for each
   host name, DNS forwarding how full its cache is, and LLDP the neighbors.
-  Under DNS forwarding > Own records you give devices names, such as
+  Under DNS forwarding > Own Records you give devices names, such as
   `nas.home.example.com`. The router then answers for the whole domain: names
   without a record don't exist for your devices, even if they do on the internet.
   SSH shows the fingerprints of the router and the addresses it blocks.
@@ -269,15 +269,15 @@ that is down, a red bar below every page says so. It opens to a list with links.
   (Backup), Power with "Save now" and "Rollback", Images of VyOS itself with a button to check for updates, and
   Upgrades of this app. The Upgrades page only
   exists if it is switched on, see
-  [configuration-reference.md](configuration-reference.md). **More** lists what
-  is needed less often: scheduled tasks, a copy of the configuration on a
+  [configuration-reference.md](configuration-reference.md). The last tabs are
+  needed less often: scheduled tasks, a copy of the configuration on a
   server after each commit, login banners and operators, RADIUS and TACACS+,
   system options such as a proxy and kernel parameters, the table of
   connections with its helpers and timeouts, traffic data for a NetFlow or
   sFlow collector, IP options, and VPP. That is a much faster way to forward
   packets, for lines of 10 Gbit/s and more. The firewall, NAT and QoS don't see
   what it forwards between its network cards: it has ACLs and NAT of its own.
-  First reserve CPUs and memory for it under System options, and restart the router.
+  First reserve CPUs and memory for it under System Options, and restart the router.
   One-time codes are
   set up for each user under Users. SSH, the console and this app ask for them.
 - **Diagnostics** — ping, traceroute, the connections of an address, also

@@ -9,7 +9,6 @@ import {
   parseTimeoutRules,
   readIgnoreRule,
   timeoutRuleToOps,
-  usesConntrack,
 } from './conntrackForm'
 
 const settings = (conntrack: object) => parseConntrackSettings({ conntrack })
@@ -50,12 +49,6 @@ describe('settings', () => {
     expect(conntrackSettingsToOps(before, { ...before, logNew: [], logDestroy: [], logLevel: '' })).toEqual([
       { op: 'delete', path: LOG },
     ])
-  })
-
-  it('tells whether anything is set', () => {
-    expect(usesConntrack({ conntrack: { modules: {}, ignore: { ipv4: {} } } })).toBe(false)
-    expect(usesConntrack({ conntrack: { 'flow-accounting': {} } })).toBe(true)
-    expect(usesConntrack({ conntrack: { ignore: { ipv6: { rule: { 10: {} } } } } })).toBe(true)
   })
 })
 

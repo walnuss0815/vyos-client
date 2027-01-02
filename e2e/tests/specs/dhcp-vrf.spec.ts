@@ -102,14 +102,14 @@ test('gives out addresses in a VRF while the DHCP server of the router runs too'
   await expect(page.getByText(TWICE)).toHaveCount(0)
 
   if (hasClasses) {
-    await page.getByRole('link', { name: 'Client classes' }).click()
+    await page.getByRole('link', { name: 'Client Classes' }).click()
     drawer = await openDrawer(page, 'Add client class')
     await textField(drawer, 'Name').fill('E2E')
     await textField(drawer, 'Circuit ID of the relay').fill('e2e-port')
     await queueDrawer(drawer)
-  } else await expect(page.getByRole('link', { name: 'Client classes' })).toHaveCount(0)
+  } else await expect(page.getByRole('link', { name: 'Client Classes' })).toHaveCount(0)
   // Last, because a queued secret doesn't survive loading another page.
-  await page.getByRole('link', { name: 'DNS updates' }).click()
+  await page.getByRole('link', { name: 'DNS Updates' }).click()
   await page.getByRole('button', { name: `Switch on VRF ${VRF} DNS updates` }).click()
   drawer = await openDrawer(page, 'Add key')
   await textField(drawer, 'Name').fill('e2e-key')

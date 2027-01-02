@@ -201,16 +201,16 @@ export function MplsNote() {
   return (
     <Text size="xs" c="dimmed">
       Switch MPLS on under{' '}
-      <Anchor component={Link} to="/protocols/more/mpls" inherit>
-        More › MPLS
+      <Anchor component={Link} to="/protocols/mpls" inherit>
+        Protocols › MPLS
       </Anchor>
       .
       {has(['protocols', 'segment-routing', 'traffic-engineering']) && (
         <>
           {' '}
           Lists of labels for a certain way are under{' '}
-          <Anchor component={Link} to="/protocols/more/segment-routing" inherit>
-            More › Segment routing
+          <Anchor component={Link} to="/protocols/segment-routing" inherit>
+            Protocols › Segment Routing
           </Anchor>
           .
         </>
@@ -225,8 +225,8 @@ export function LinksNote() {
   return (
     <Text size="xs" c="dimmed">
       Describe the links under{' '}
-      <Anchor component={Link} to="/protocols/more/traffic-engineering" inherit>
-        More › Traffic engineering
+      <Anchor component={Link} to="/protocols/traffic-engineering" inherit>
+        Protocols › Traffic Engineering
       </Anchor>
       .
     </Text>

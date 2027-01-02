@@ -177,8 +177,8 @@ function Translations({ tracked, total, translations, listsTraffic, countsTraffi
       {total > 0 && listsTraffic && !countsTraffic && (
         <Text size="xs" c="dimmed" mt="xs">
           The router doesn't count the traffic of connections. To see it, turn that on under{' '}
-          <Anchor component={Link} to="/system/more/conntrack" inherit>
-            Connection tracking
+          <Anchor component={Link} to="/system/conntrack" inherit>
+            Connection Tracking
           </Anchor>
           . It then counts for new connections.
         </Text>

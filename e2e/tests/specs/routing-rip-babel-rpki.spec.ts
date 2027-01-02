@@ -11,9 +11,11 @@ import {
   addToList,
   choiceField,
   commitPendingChanges,
+  configTree,
   configValue,
   login,
   openDrawer,
+  openTab,
   queueDrawer,
   queueSettings,
   removeService,
@@ -27,7 +29,6 @@ import {
 import { pemBody } from './vpnKeys'
 
 const KEY = 'e2e-rip-secret'
-const MORE = '/protocols/more'
 
 const portOf = (server: TcpServer) => (server.address() as AddressInfo).port
 const listen = (server: TcpServer) =>
@@ -101,13 +102,6 @@ async function expectNeighbor(page: Page, address: string, text: RegExp) {
 /** Opens a group of fields. Hints can contain its name too. */
 const unfold = (form: Locator, group: string) => form.getByRole('button', { name: group, exact: true }).click()
 
-/** Goes to another page below More without loading the app again, which would
- * drop queued passwords. */
-async function openMore(page: Page, name: string) {
-  await page.getByRole('main').getByRole('link', { name: 'More', exact: true }).last().click()
-  await page.getByRole('link', { name, exact: true }).click()
-}
-
 const expectRoute = (path: string[], text: string, isThere = true) =>
   expect.poll(async () => (await showOutput(...path)).includes(text), { timeout: 60_000 }).toBe(isThere)
 
@@ -125,9 +119,7 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   ])
   await login(page)
 
-  await page.goto(MORE)
-  await expect(tableRow(page, /^RIP(?!ng)/)).toContainText('Not used')
-  await page.getByRole('link', { name: 'RIP', exact: true }).click()
+  await page.goto('/protocols/rip')
   await page.getByRole('button', { name: 'Switch on RIP' }).click()
   let drawer = await openDrawer(page, 'Add interface')
   await choiceField(drawer, 'Interface').fill('veth81')
@@ -156,7 +148,7 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   await textField(form, 'Route lost after (seconds)').fill('15')
   await queueSettings(form)
 
-  await openMore(page, 'RIPng')
+  await openTab(page, 'Protocols', 'RIPng')
   await page.getByRole('button', { name: 'Switch on RIPng' }).click()
   drawer = await openDrawer(page, 'Add interface')
   await choiceField(drawer, 'Interface').fill('veth81')
@@ -180,11 +172,11 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   await expect.poll(farRoutes, { timeout: 60_000 }).toMatch(/R>\* 10\.0\.2\.0\/24 \[120\/5\][^]*R>\* 198\.51\.100\.0\/24/)
   await expect.poll(farRoutes, { timeout: 60_000 }).toContain('2001:db8:200::/40')
   expect(farRoutes()).not.toContain('2001:db8:201::/48')
-  await expectNeighbor(page, `${MORE}/rip`, /^198\.18\.81\.2.*ago/)
-  await expectNeighbor(page, `${MORE}/ripng`, /^fe80::.*ago/)
+  await expectNeighbor(page, '/protocols/rip', /^198\.18\.81\.2.*ago/)
+  await expectNeighbor(page, '/protocols/ripng', /^fe80::.*ago/)
 
   // Another key: the neighbor is refused and its route is gone.
-  await page.goto(`${MORE}/rip`)
+  await page.goto('/protocols/rip')
   drawer = await openDrawer(page, 'Edit RIP interface veth81')
   await drawer.getByLabel(/^Key(?! ID)/).fill('another')
   await choiceField(drawer, 'Receive version').selectOption('2')
@@ -192,7 +184,7 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   form = settingsForm(page, 'RIP')
   await addToList(form, 'Interfaces', 'eth1')
   await queueSettings(form)
-  await openMore(page, 'Babel')
+  await openTab(page, 'Protocols', 'Babel')
   await page.getByRole('button', { name: 'Switch on Babel' }).click()
   drawer = await openDrawer(page, 'Add interface')
   await choiceField(drawer, 'Interface').fill('veth81')
@@ -217,15 +209,15 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   await expectRoute(['ip', 'route', 'babel'], '203.0.113.128/25')
   await expectRoute(['ip', 'route', 'rip'], '203.0.113.0/25', false)
   expect(await showOutput('ip', 'route', 'babel')).not.toContain('203.0.113.0/25')
-  await expectNeighbor(page, `${MORE}/rip`, /^198\.18\.81\.2.*ago[1-9]/)
-  await expectNeighbor(page, `${MORE}/babel`, /^fe80::.*veth81Connected/)
+  await expectNeighbor(page, '/protocols/rip', /^198\.18\.81\.2.*ago[1-9]/)
+  await expectNeighbor(page, '/protocols/babel', /^fe80::.*veth81Connected/)
   await expect.poll(farRoutes, { timeout: 60_000 }).toMatch(/A>\* 10\.0\.2\.0\/24/)
   expect(await configValue('protocols', 'rip', 'interface', 'veth81', 'authentication', 'md5', '7', 'password')).toBe('another')
   await page.goto('/config-tree/set-commands')
   await expect(page.getByText(/protocols rip interface veth81 authentication md5 7 password/)).toContainText('••••••••')
   await expect(page.getByText(/protocols rip interface veth81 authentication md5 7 password/)).not.toContainText('another')
 
-  await page.goto(`${MORE}/rip`)
+  await page.goto('/protocols/rip')
   drawer = await openDrawer(page, 'Edit RIP interface veth81')
   await choiceField(drawer, 'Method').selectOption('')
   await queueDrawer(drawer)
@@ -233,9 +225,9 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   await form.getByRole('button', { name: 'Remove network 1' }).click()
   await form.getByRole('button', { name: 'Remove interface 1' }).click()
   await queueSettings(form)
-  await page.goto(`${MORE}/ripng`)
+  await page.goto('/protocols/ripng')
   await removeService(page, 'RIPng')
-  await page.goto(`${MORE}/babel`)
+  await page.goto('/protocols/babel')
   await page.getByRole('button', { name: 'Delete Babel, IPv4 redistribution of connected' }).click()
   await page.getByRole('button', { name: 'Delete Babel interface veth81' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
@@ -243,9 +235,7 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   expect(await showOutput('ip', 'route', 'babel')).not.toContain('203.0.113.128/25')
   expect(await configValue('protocols', 'rip', 'interface', 'veth81', 'receive', 'version')).toBe('2')
   expect(await configValue('protocols', 'rip', 'passive-interface')).toBe('eth1')
-  await page.goto(MORE)
-  await expect(tableRow(page, 'RIPng')).toContainText('Not used')
-  await expect(tableRow(page, /^RIP(?!ng)/)).toContainText('1 interface')
+  expect(await configTree('protocols', 'ripng')).toBeUndefined()
 })
 
 /** The part of an RPKI cache that the router talks to (RFC 8210), with one
@@ -294,8 +284,7 @@ test('gets RPKI data from a cache, and shows caches that are not connected', asy
   try {
     await setConfig([['vrf', 'name', 'e2efar', 'table', '1881']])
     await login(page)
-    await page.goto(MORE)
-    await page.getByRole('link', { name: 'RPKI', exact: true }).click()
+    await page.goto('/protocols/rpki')
     await page.getByRole('button', { name: 'Switch on RPKI' }).click()
     let drawer = await openDrawer(page, 'Add cache')
     await textField(drawer, 'Address or name').fill('10.0.2.2')
@@ -325,12 +314,12 @@ test('gets RPKI data from a cache, and shows caches that are not connected', asy
     await commitPendingChanges(page)
 
     await expect(async () => {
-      await page.goto(`${MORE}/rpki`)
+      await page.goto('/protocols/rpki')
       await expect(tableRow(page, /^10\.0\.2\.2/)).toContainText('Connected', { timeout: 8000 })
     }).toPass({ timeout: 90_000 })
     await expect(tableRow(page, /^192\.0\.2\.99/)).toContainText('Standby')
     expect(await showOutput('rpki', 'prefix-table')).toMatch(/203\.0\.113\.0 +24 - +24 +64500/)
-    await page.goto(`${MORE}/rpki?vrf=e2efar`)
+    await page.goto('/protocols/rpki?vrf=e2efar')
     await expect(tableRow(page, /^192\.0\.2\.98/)).toContainText('Not connected')
 
     const { publicKey, privateKey } = sshKeys()
@@ -342,7 +331,7 @@ test('gets RPKI data from a cache, and shows caches that are not connected', asy
       ['policy', 'route-map', 'E2E-RPKI', 'rule', '10', 'action', 'deny'],
       ['policy', 'route-map', 'E2E-RPKI', 'rule', '10', 'match', 'rpki', 'invalid'],
     ])
-    await page.goto(`${MORE}/rpki`)
+    await page.goto('/protocols/rpki')
     await expect(tableRow(page, /^192\.0\.2\.99/)).toBeVisible()
     await expect(page.getByText(/the caches change nothing yet/)).toHaveCount(0)
     await textField(form, 'Ask for changes every (seconds)').fill('')
@@ -353,10 +342,10 @@ test('gets RPKI data from a cache, and shows caches that are not connected', asy
     await textField(drawer, 'User name').fill('rpki')
     await choiceField(drawer, 'Key').fill('e2e-cache')
     await queueDrawer(drawer)
-    await page.goto(`${MORE}/rpki?vrf=e2efar`)
+    await page.goto('/protocols/rpki?vrf=e2efar')
     await removeService(page, 'VRF e2efar RPKI')
     await commitPendingChanges(page)
-    await page.goto(`${MORE}/rpki`)
+    await page.goto('/protocols/rpki')
     await expect(tableRow(page, /^192\.0\.2\.99/)).toContainText('SSH')
     // Its name is no secret.
     await openDrawer(page, 'Edit RPKI cache 192.0.2.99')
@@ -366,13 +355,12 @@ test('gets RPKI data from a cache, and shows caches that are not connected', asy
     await page.getByRole('button', { name: 'Delete RPKI cache 192.0.2.99' }).click()
     await commitPendingChanges(page)
     await expect(async () => {
-      await page.goto(`${MORE}/rpki`)
+      await page.goto('/protocols/rpki')
       await expect(tableRow(page, /^10\.0\.2\.2/)).toContainText('Connected', { timeout: 8000 })
     }).toPass({ timeout: 90_000 })
     await removeService(page, 'RPKI')
     await commitPendingChanges(page)
-    await page.goto(MORE)
-    await expect(tableRow(page, 'RPKI')).toContainText('Not used')
+    expect(await configTree('protocols', 'rpki')).toBeUndefined()
   } finally {
     cache.close()
   }

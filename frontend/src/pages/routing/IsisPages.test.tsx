@@ -85,7 +85,7 @@ describe('IS-IS', () => {
         })
       }),
     )
-    renderWithProviders(<IsisPage />, { route: '/protocols/more/isis?vrf=red' })
+    renderWithProviders(<IsisPage />, { route: '/protocols/isis?vrf=red' })
     await screen.findByText('Up')
     expect(await rowsOf('Live status')).toEqual([
       '1920.0000.2003eth4Levels 1 and 2Down ',

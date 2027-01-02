@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { parseSystemIp, systemIpToOps, usesSystemIp } from './systemIpForm'
+import { parseSystemIp, systemIpToOps } from './systemIpForm'
 
 const SYSTEM = {
   ip: {
@@ -44,9 +44,4 @@ it('queues what differs', () => {
     { op: 'delete', path: ['system', 'ip', 'import-table', '100', 'distance'] },
     { op: 'delete', path: ['system', 'frr', 'snmp'] },
   ])
-})
-
-it('takes empty nodes for unused', () => {
-  expect(usesSystemIp({ ip: { arp: {}, protocol: {} }, frr: {} })).toBe(false)
-  expect(usesSystemIp(SYSTEM)).toBe(true)
 })

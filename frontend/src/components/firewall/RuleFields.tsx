@@ -159,9 +159,8 @@ export function ActionFields(props: RuleFieldsProps) {
         <Text size="xs" c="dimmed">
           The router answers new TCP connections itself, and only passes on those that are real. That also needs a rule
           with the action notrack for the SYN packets of this service in the raw ruleset prerouting and, in System &gt;
-          More &gt; Connection tracking, that connections already open aren't picked up. Invalid packets must not have an
-          action in Global Options. Choose a destination port, otherwise this affects all TCP connections, also to the
-          router.
+          Connection Tracking, that connections already open aren't picked up. Invalid packets must not have an action in
+          Global Options. Choose a destination port, otherwise this affects all TCP connections, also to the router.
         </Text>
         <SimpleGrid {...columns(2)}>
           <TextField

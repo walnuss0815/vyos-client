@@ -171,7 +171,7 @@ it('says how to count the traffic, instead of showing zeros', async () => {
   renderWithProviders(<TranslationsPage />)
   await show()
   expect(await screen.findByText(/doesn't count the traffic/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Connection tracking' })).toHaveAttribute('href', '/system/more/conntrack')
+  expect(screen.getByRole('link', { name: 'Connection Tracking' })).toHaveAttribute('href', '/system/conntrack')
   expect(headers()).not.toContain('Sent')
 })
 

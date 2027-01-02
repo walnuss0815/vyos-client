@@ -1,13 +1,14 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import {
   addEntry,
   addToList,
   choiceField,
   commitPendingChanges,
+  configTree,
   configValue,
   login,
   openDrawer,
+  openTab,
   queueDrawer,
   queueSettings,
   removeService,
@@ -41,12 +42,6 @@ test.afterEach(() =>
   ]),
 )
 
-const openMore = async (page: Page, name: string) => {
-  await page.getByRole('navigation', { name: 'System' }).getByRole('link', { name: 'More', exact: true }).click()
-  await page.getByRole('link', { name, exact: true }).click()
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-}
-
 /**
  * Creates, changes and deletes with one commit for each step. The rules match
  * addresses that don't exist, and the collectors never answer, so the
@@ -60,9 +55,9 @@ test('sets up connection tracking, traffic export and IP options through real Vy
     ['policy', 'route-map', ROUTE_MAP, 'rule', '10', 'action', 'permit'],
   ])
   await login(page)
-  await page.goto('/system/more')
+  await page.goto('/system/general')
 
-  await openMore(page, 'Connection tracking')
+  await openTab(page, 'System', 'Connection Tracking')
   const tracking = settingsForm(page, 'Connection tracking')
   await textField(tracking, 'Connections at most').fill('300000')
   await tracking.getByRole('checkbox', { name: /^Count the traffic/ }).check()
@@ -102,7 +97,7 @@ test('sets up connection tracking, traffic export and IP options through real Vy
   await textField(drawer, 'Address').fill('2001:db8::5')
   await queueDrawer(drawer)
 
-  await openMore(page, 'Traffic export (NetFlow and sFlow)')
+  await openTab(page, 'System', 'Traffic Export')
   await serviceSwitch(page, 'NetFlow').getByRole('button', { name: 'Switch on NetFlow' }).click()
   const netflow = settingsForm(page, 'NetFlow')
   const collector = await addEntry(netflow, 'NetFlow collector')
@@ -119,7 +114,7 @@ test('sets up connection tracking, traffic export and IP options through real Vy
   await textField(sflow, 'Send counters every (seconds)').fill('60')
   await sflow.getByRole('button', { name: 'Queue changes' }).click()
 
-  await openMore(page, 'IP options')
+  await openTab(page, 'System', 'IP Options')
   const options = settingsForm(page, 'IP options')
   await options.getByRole('checkbox', { name: /^Share IPv4 connections/ }).check()
   await choiceField(options, 'IPv4 devices at most (ARP table)').selectOption('16384')
@@ -142,17 +137,15 @@ test('sets up connection tracking, traffic export and IP options through real Vy
   // Everything is there.
   await page.goto('/')
   await expect(page.getByText('of 300,000')).toBeVisible()
-  await page.goto('/system/more')
-  await expect(tableRow(page, 'Connection tracking')).toContainText('4 rules')
-  await expect(tableRow(page, 'Traffic export')).toContainText('NetFlow, sFlow')
-  await expect(tableRow(page, 'IP options')).toContainText('In use')
   expect(await configValue(...TIMEOUT_RULE, 'protocol', 'tcp', 'established')).toBe('86400')
   expect(await configValue(...IPV4_RULE, 'source', 'group', 'address-group')).toBe(GROUP)
   expect(await configValue('system', 'flow-accounting', 'netflow', 'engine-id')).toBe('7')
+  expect(await configValue('system', 'sflow', 'polling')).toBe('60')
   expect(await configValue('system', 'ip', 'protocol', 'bgp', 'route-map')).toBe(ROUTE_MAP)
 
   // Change something on each page.
-  await openMore(page, 'Connection tracking')
+  await page.goto('/system/general')
+  await openTab(page, 'System', 'Connection Tracking')
   await expect(tableRow(page, 'e2e exception')).toContainText(`grp:${GROUP}`)
   await textField(tracking, 'Connections at most').fill('')
   await tracking.getByRole('checkbox', { name: 'SIP', exact: true }).uncheck()
@@ -168,13 +161,13 @@ test('sets up connection tracking, traffic export and IP options through real Vy
   await choiceField(drawer, 'Protocol').fill('')
   await queueDrawer(drawer)
 
-  await openMore(page, 'Traffic export (NetFlow and sFlow)')
+  await openTab(page, 'System', 'Traffic Export')
   await textField(netflow, 'Port').fill('9995')
   await choiceField(netflow, 'Version').selectOption('10')
   await queueSettings(netflow)
   await removeService(page, 'sFlow')
 
-  await openMore(page, 'IP options')
+  await openTab(page, 'System', 'IP Options')
   await options.getByRole('checkbox', { name: /^Share IPv4 connections/ }).uncheck()
   await choiceField(options, 'IPv4 devices at most (ARP table)').selectOption('')
   await choiceField(options, 'Try smaller packets').selectOption('')
@@ -192,7 +185,7 @@ test('sets up connection tracking, traffic export and IP options through real Vy
   await expect(serviceSwitch(page, 'sFlow')).toHaveCount(0)
 
   // Delete the rest.
-  await openMore(page, 'Connection tracking')
+  await openTab(page, 'System', 'Connection Tracking')
   await tracking.getByRole('checkbox', { name: /^Count the traffic/ }).uncheck()
   await tracking.getByRole('checkbox', { name: 'FTP', exact: true }).uncheck()
   await queueSettings(tracking)
@@ -200,16 +193,22 @@ test('sets up connection tracking, traffic export and IP options through real Vy
     await page.getByRole('button', { name: `Delete ${family} timeout rule 10` }).click()
     await page.getByRole('button', { name: `Delete ${family} exception 10` }).click()
   }
-  await openMore(page, 'Traffic export (NetFlow and sFlow)')
+  await openTab(page, 'System', 'Traffic Export')
   await expect(serviceSwitch(page, 'sFlow')).toContainText('Off')
   await removeService(page, 'NetFlow')
-  await openMore(page, 'IP options')
+  await openTab(page, 'System', 'IP Options')
   await options.getByRole('button', { name: 'Remove routing table 1' }).click()
   await queueSettings(options)
   await commitPendingChanges(page)
 
-  await page.goto('/system/more')
-  for (const name of ['Connection tracking', 'Traffic export', 'IP options']) {
-    await expect(tableRow(page, name)).toContainText('Not used')
+  for (const path of [
+    ['system', 'conntrack', 'modules'],
+    ['system', 'conntrack', 'timeout', 'custom', 'ipv4', 'rule'],
+    ['system', 'conntrack', 'ignore', 'ipv4', 'rule'],
+    ['system', 'flow-accounting'],
+    ['system', 'sflow'],
+    ['system', 'ip', 'import-table'],
+  ]) {
+    expect(await configTree(...path)).toBeUndefined()
   }
 })

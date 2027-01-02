@@ -63,6 +63,6 @@ export function vppProblems(trees: Trees): string[] {
     ),
     parseVppSflow(vpp).enabled &&
       sflow.servers.length === 0 &&
-      'sFlow: add a collector under System › More › Traffic export.',
+      'sFlow: add a collector under System › Traffic Export.',
   ].filter((text) => text !== false)
 }

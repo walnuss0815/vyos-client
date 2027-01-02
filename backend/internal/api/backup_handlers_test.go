@@ -111,7 +111,7 @@ func TestBackup_RefusesWhatIsNotComplete(t *testing.T) {
 		"no history": {func(e *testEnv) {
 			e.fakeVyOS.KeepRevisions()
 			e.fakeVyOS.ShowOutputs["system commit"] = "commit-revisions is not configured;\ncommit log is empty or stale:\n\n0  2026-12-28 12:00:00  by root  via cli"
-		}, http.StatusConflict, "Commit archive"},
+		}, http.StatusConflict, "Commit Archive"},
 		"cut off": {func(e *testEnv) { showInsteadOfRevision(e, func(text string) string { return text[:len(text)/2] }) },
 			http.StatusBadGateway, "failed creating the backup"},
 		"cut off in the footer": {func(e *testEnv) {

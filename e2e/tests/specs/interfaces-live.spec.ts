@@ -73,7 +73,7 @@ test('shows the state of bonds, bridges, links and leases on a real router', asy
   // Spanning tree waits for up to 30 seconds before it forwards.
   await reloadUntil('bridge br8', /eth1\.22\s*Forwarding/)
 
-  await page.getByRole('link', { name: 'Ethernet' }).click()
+  await page.getByRole('link', { name: 'Ethernet', exact: true }).click()
   drawer = await openDrawer(page, 'Edit VLAN 21 of eth1')
   await expect(drawer).toContainText('No DHCP server has answered yet.')
   await drawer.getByRole('button', { name: 'Cancel' }).click()

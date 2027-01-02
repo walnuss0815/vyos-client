@@ -109,7 +109,7 @@ function Rules({ running }: { running: boolean }) {
                 {task ? (
                   <>
                     The{' '}
-                    <Anchor component={Link} to="/system/more/tasks" inherit>
+                    <Anchor component={Link} to="/system/tasks" inherit>
                       scheduled task {task.name}
                     </Anchor>{' '}
                     downloads new ones{' '}

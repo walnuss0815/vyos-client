@@ -7,9 +7,11 @@ import {
   addToList,
   choiceField,
   commitPendingChanges,
+  configTree,
   configValue,
   login,
   openDrawer,
+  openTab,
   queueDrawer,
   queueSettings,
   removeService,
@@ -26,7 +28,6 @@ const STATIC = ['protocols', 'static']
 const PIM = ['protocols', 'pim']
 const PIM6 = ['protocols', 'pim6']
 const TASK = ['system', 'task-scheduler', 'task', 'e2e-multicast']
-const MORE = '/protocols/more'
 const SENDERS = '198.18.85.0/24'
 
 /**
@@ -206,14 +207,13 @@ test('routes multicast from a sender behind another router, over IPv4 and IPv6',
     [...TASK, 'executable', 'arguments', `-s ${address()} | bash`],
   ])
   await login(page)
-  await page.goto(MORE)
+  await page.goto('/protocols/live')
 
   for (const [name, point, groups] of [
     ['PIM', '198.18.81.1', '239.0.0.0/8'],
     ['PIM for IPv6', '2001:db8:81::1', 'ff00::/8'],
   ]) {
-    await expect(tableRow(page, new RegExp(`^${name}.*Not used`)).first()).toBeVisible()
-    await page.getByRole('link', { name, exact: true }).click()
+    await openTab(page, 'Protocols', name)
     await page.getByRole('button', { name: `Switch on ${name}`, exact: true }).click()
     let drawer = page.getByRole('dialog')
     await fillInterface(drawer, 'veth81')
@@ -235,16 +235,15 @@ test('routes multicast from a sender behind another router, over IPv4 and IPv6',
       await queueSettings(form)
       await expect(page.getByText(/There is no rendezvous point/)).toHaveCount(0)
     }
-    await page.getByRole('main').getByRole('link', { name: 'More', exact: true }).last().click()
   }
   await commitPendingChanges(page)
 
   // Without a rendezvous point, only the group from a certain sender arrives.
   await expectReceived(/239\.1\.1\.1=no 232\.1\.1\.1=yes ff15::1=yes ff35::1=yes/)
-  await expectStatus(page, `${MORE}/pim6`, /^fe80::.*veth81/)
-  await expectStatus(page, `${MORE}/pim6`, /^2001:db8:81::1.*ff00::\/8.*This router/)
+  await expectStatus(page, '/protocols/pim6', /^fe80::.*veth81/)
+  await expectStatus(page, '/protocols/pim6', /^2001:db8:81::1.*ff00::\/8.*This router/)
   await expect(page.getByText(/^Devices here want now:/)).toContainText('ff15::1')
-  await expectStatus(page, `${MORE}/pim`, /^198\.18\.81\.2.*veth81/)
+  await expectStatus(page, '/protocols/pim', /^198\.18\.81\.2.*veth81/)
   await expect(page.getByText(/There is no rendezvous point/)).toBeVisible()
 
   let form = settingsForm(page, 'PIM')
@@ -262,7 +261,7 @@ test('routes multicast from a sender behind another router, over IPv4 and IPv6',
   // The way to the sender only for multicast.
   await page.goto('/protocols/static')
   await page.getByRole('button', { name: `Delete static route ${SENDERS}` }).click()
-  await page.goto(`${MORE}/pim`)
+  await page.goto('/protocols/pim')
   let drawer = await openDrawer(page, 'Add multicast route')
   await textField(drawer, 'Address range of the senders').fill(SENDERS)
   await choiceField(drawer, 'Router or interface').fill('198.18.81.2')
@@ -275,7 +274,7 @@ test('routes multicast from a sender behind another router, over IPv4 and IPv6',
   }
 
   await expectReceived(/239\.1\.1\.1=yes 232\.1\.1\.1=yes/)
-  await expectStatus(page, `${MORE}/pim`, /^198\.18\.81\.1.*239\.0\.0\.0\/8.*This router/)
+  await expectStatus(page, '/protocols/pim', /^198\.18\.81\.1.*239\.0\.0\.0\/8.*This router/)
   await expect(page.getByText(/^Devices here want now:/)).toContainText('232.1.1.1, 239.1.1.1')
   expect(await configValue(...PIM, 'interface', 'veth81', 'igmp', 'version')).toBeUndefined()
 
@@ -290,7 +289,7 @@ test('routes multicast from a sender behind another router, over IPv4 and IPv6',
   await choiceField(form, 'Senders allowed here').fill('E2E-NONE')
   await queueSettings(form)
   await page.getByRole('button', { name: `Delete multicast route ${SENDERS}` }).click()
-  await page.goto(`${MORE}/pim6`)
+  await page.goto('/protocols/pim6')
   drawer = await openDrawer(page, 'Edit PIM for IPv6 interface veth83')
   const group = await addEntry(drawer, 'group')
   await textField(group, 'Group').fill('ff18::9')
@@ -305,18 +304,17 @@ test('routes multicast from a sender behind another router, over IPv4 and IPv6',
   expect(await configValue(...PIM, 'register-accept-list', 'prefix-list')).toBe('E2E-NONE')
   expect(await configValue(...PIM, 'join-prune-interval')).toBe('30')
   expect(await configValue(...PIM6, 'interface', 'veth83', 'mld', 'interval')).toBe('60')
-  await expectStatus(page, `${MORE}/pim6`, /^2001:db8:81::1/)
+  await expectStatus(page, '/protocols/pim6', /^2001:db8:81::1/)
   await expect(page.getByText(/^Devices here want now:/)).toContainText('ff18::9')
 
   await page.getByRole('button', { name: 'Delete PIM for IPv6 interface veth83' }).click()
-  await page.goto(`${MORE}/pim`)
+  await page.goto('/protocols/pim')
   await expect(page.getByRole('region', { name: 'Static multicast routes' }).getByText('No multicast routes yet.')).toBeVisible()
   await removeService(page, 'PIM')
   await commitPendingChanges(page)
   await expectReceived(/ff15::1=no ff35::1=no/)
-  await page.goto(`${MORE}/pim6`)
+  await page.goto('/protocols/pim6')
   await removeService(page, 'PIM for IPv6')
   await commitPendingChanges(page)
-  await page.goto(MORE)
-  await expect(tableRow(page, 'Not used').filter({ has: page.getByRole('link', { name: /^PIM/ }) })).toHaveCount(2)
+  for (const path of [PIM, PIM6]) expect(await configTree(...path)).toBeUndefined()
 })

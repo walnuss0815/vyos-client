@@ -403,9 +403,9 @@ describe('locators of other protocols', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'MAIN' }))
     expect(field).toHaveValue('MAIN')
     expect(field).not.toHaveAccessibleDescription(/no locator/)
-    expect(screen.getByRole('link', { name: 'Protocols › More › Segment routing' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Protocols › Segment Routing' })).toHaveAttribute(
       'href',
-      '/protocols/more/segment-routing',
+      '/protocols/segment-routing',
     )
     const form = within(field.closest('form')!)
     await userEvent.click(form.getByRole('button', { name: 'Queue changes' }))

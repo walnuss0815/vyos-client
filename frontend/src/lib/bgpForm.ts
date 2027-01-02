@@ -183,7 +183,7 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     about:
       'Connects networks in several places as if they were on one switch, over VXLAN. It needs a VXLAN interface in a bridge, and EVPN switched on under Networks.',
     links: [
-      { to: '/interfaces/more/vxlan', label: 'VXLAN' },
+      { to: '/interfaces/vxlan', label: 'VXLAN' },
       { to: '/protocols/bgp/networks', label: 'Networks' },
     ],
     inVrf: true,
@@ -199,8 +199,8 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     about:
       'Carries the separate networks of customers through the network of a provider. It needs MPLS or SRv6 between the routers, and a VRF for each customer whose Networks page says what it exchanges with VPNs.',
     links: [
-      { to: '/protocols/more/mpls', label: 'MPLS' },
-      { to: '/protocols/more/segment-routing', label: 'Segment routing' },
+      { to: '/protocols/mpls', label: 'MPLS' },
+      { to: '/protocols/segment-routing', label: 'Segment Routing' },
       { to: '/protocols/bgp/networks', label: 'Networks' },
     ],
     inVrf: false,
@@ -215,7 +215,7 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     about:
       'The normal routes together with MPLS labels, for the networks of providers. The neighbor gets the same networks and redistributed routes as without labels. It needs MPLS on the interfaces.',
     links: [
-      { to: '/protocols/more/mpls', label: 'MPLS' },
+      { to: '/protocols/mpls', label: 'MPLS' },
       { to: '/protocols/bgp/settings', label: 'Settings' },
     ],
     inVrf: false,

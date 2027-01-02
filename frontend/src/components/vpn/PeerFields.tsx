@@ -305,8 +305,8 @@ export function PeerVtiFields({ espGroups, ...form }: PeerFieldsProps) {
       </SimpleGrid>
       <Text size="xs" c="dimmed" mt="xs">
         Add the interface first and give it its addresses under{' '}
-        <Anchor component={Link} to="/interfaces/more/vti" inherit>
-          Interfaces › More › VTI
+        <Anchor component={Link} to="/interfaces/vti" inherit>
+          Interfaces › VTI
         </Anchor>
         .
       </Text>

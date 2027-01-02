@@ -1,14 +1,15 @@
 import { createHmac } from 'node:crypto'
-import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import {
   addEntry,
   addToList,
   choiceField,
   commitPendingChanges,
+  configTree,
   configValue,
   login,
   openDrawer,
+  openTab,
   queueDrawer,
   queueSettings,
   removeService,
@@ -61,18 +62,8 @@ function otpCode(secret: string, offset = 0): string {
   return String((hash.readUInt32BE(hash[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0')
 }
 
-/** Opens a tab of System with a click, because a reload drops queued secrets. */
-const openTab = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'System' }).getByRole('link', { name, exact: true }).click()
-
-const openMore = async (page: Page, name: string) => {
-  await openTab(page, 'More')
-  await page.getByRole('link', { name, exact: true }).click()
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-}
-
 /**
- * Creates, changes and deletes on the pages below System > More, and the rare
+ * Creates, changes and deletes on the rarer pages of System, and the rare
  * options of users and syslog, with one commit for each step. The commit
  * archive points to a closed port of the router, so that each upload fails at
  * once: VyOS applies the commit anyway.
@@ -85,9 +76,9 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   const hasWatchdog = await vyosHas('system', 'watchdog')
   const hasTls = await vyosHas('system', 'syslog', 'remote', '192.0.2.20', 'tls')
   await login(page)
-  await page.goto('/system/more')
+  await page.goto('/system/general')
 
-  await openMore(page, 'Scheduled tasks')
+  await openTab(page, 'System', 'Scheduled Tasks')
   let drawer = await openDrawer(page, 'Add task')
   await textField(drawer, 'Name').fill(TASK)
   await textField(drawer, 'Program').fill('/bin/true')
@@ -96,7 +87,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await choiceField(drawer, 'Unit').selectOption('hours')
   await queueDrawer(drawer)
 
-  await openMore(page, 'Commit archive')
+  await openTab(page, 'System', 'Commit Archive')
   const urls = settingsForm(page, 'Destinations')
   const location = isNewer ? await openDrawer(page, 'Add destination') : await addEntry(urls, 'destination')
   if (isNewer) await textField(location, 'Name').fill('e2e-nas')
@@ -109,7 +100,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   if (isNewer) await queueDrawer(location)
   else await queueSettings(urls)
 
-  await openMore(page, 'Login options')
+  await openTab(page, 'System', 'Login Options')
   const loginForm = settingsForm(page, 'Login')
   await textField(loginForm, 'Sign out after (seconds)').fill('3600')
   await textField(loginForm, 'Sessions at the same time').fill('50')
@@ -124,7 +115,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
     await expect(page.getByRole('region', { name: 'Operator groups' })).toHaveCount(0)
   }
 
-  await openMore(page, 'RADIUS and TACACS+')
+  await openTab(page, 'System', 'RADIUS and TACACS+')
   await serviceSwitch(page, 'RADIUS').getByRole('button', { name: 'Switch on RADIUS' }).click()
   const radius = settingsForm(page, 'RADIUS')
   const server = await addEntry(radius, 'RADIUS server')
@@ -132,7 +123,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await server.getByLabel(/^Key/).fill(SECRETS[1])
   await radius.getByRole('button', { name: 'Queue changes' }).click()
 
-  await openMore(page, 'System options')
+  await openTab(page, 'System', 'System Options')
   const options = settingsForm(page, 'System options')
   const group = async (name: string) => {
     const button = options.getByRole('button', { name, exact: true })
@@ -162,7 +153,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   }
   await queueSettings(options)
 
-  await openTab(page, 'Users')
+  await openTab(page, 'System', 'Users')
   drawer = await openDrawer(page, 'Add user')
   await textField(drawer, 'Name').fill(USER)
   await drawer.getByLabel('Password', { exact: true }).fill(process.env.E2E_UI_ADMIN_PASSWORD ?? 'admin')
@@ -173,7 +164,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await expect(drawer.getByText('The code is right.')).toBeVisible()
   await queueDrawer(drawer)
 
-  await openTab(page, 'Syslog')
+  await openTab(page, 'System', 'Syslog')
   await page.getByRole('region', { name: 'Console logging' }).getByRole('button', { name: 'Add rule' }).first().click()
   drawer = page.getByRole('dialog')
   await choiceField(drawer, 'Facility').selectOption('kern')
@@ -199,10 +190,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await commitPendingChanges(page)
 
   // Everything is there, and no secret is shown.
-  await page.goto('/system/more')
-  await expect(tableRow(page, 'Scheduled tasks')).toContainText('1 task')
-  await expect(tableRow(page, 'Commit archive')).toContainText('1 destination')
-  await expect(tableRow(page, 'RADIUS and TACACS+')).toContainText('In use')
+  expect(await configTree('system', 'login', 'radius', 'server', '192.0.2.9')).toBeDefined()
   expect(await configValue('system', 'login', 'banner', 'pre-login')).toBe('E2E\\nKeep out')
   expect(await configValue('system', 'login', 'user', USER, 'authentication', 'otp', 'key')).toBe(secret)
   await page.goto('/config-tree/set-commands')
@@ -221,8 +209,8 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   for (const value of [...SECRETS, secret]) await expect(changes).not.toContainText(value)
 
   // Change something on each page.
-  await page.goto('/system/more')
-  await openMore(page, 'Scheduled tasks')
+  await page.goto('/system/general')
+  await openTab(page, 'System', 'Scheduled Tasks')
   await expect(tableRow(page, TASK)).toContainText('every 12 hours')
   drawer = await openDrawer(page, `Edit task ${TASK}`)
   await drawer.getByRole('radio', { name: 'At certain times' }).check()
@@ -230,7 +218,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await textField(drawer, 'Arguments').fill('')
   await queueDrawer(drawer)
 
-  await openMore(page, 'Commit archive')
+  await openTab(page, 'System', 'Commit Archive')
   if (isNewer) {
     drawer = await openDrawer(page, 'Edit destination e2e-nas')
     await textField(drawer, 'Directory').fill('/e2e/2')
@@ -245,14 +233,14 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
     await queueSettings(urls)
   }
 
-  await openMore(page, 'RADIUS and TACACS+')
+  await openTab(page, 'System', 'RADIUS and TACACS+')
   await choiceField(radius, 'If the server refuses a login').selectOption('mandatory')
   await expect(radius.getByText(/Use Safe apply, and try to sign in/)).toBeVisible()
   await choiceField(radius, 'If the server refuses a login').selectOption('')
   await textField(radius, 'Priority').fill('10')
   await queueSettings(radius)
 
-  await openMore(page, 'System options')
+  await openTab(page, 'System', 'System Options')
   await expect(choiceField(options, 'Keyboard layout')).toHaveValue('de')
   await choiceField(options, 'Keyboard layout').selectOption('')
   await textField(options, 'Proxy').fill('')
@@ -265,7 +253,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await queueSettings(options)
 
   if (hasOperators) {
-    await openTab(page, 'Users')
+    await openTab(page, 'System', 'Users')
     drawer = await openDrawer(page, `Edit user ${USER}`)
     await drawer.getByRole('button', { name: 'Remove one-time code' }).click()
     await drawer.getByRole('button', { name: 'Operator', exact: true }).click()
@@ -275,9 +263,9 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   }
   await commitPendingChanges(page)
 
-  await openMore(page, 'Scheduled tasks')
+  await openTab(page, 'System', 'Scheduled Tasks')
   await expect(tableRow(page, TASK)).toContainText('30 3 * * 1-5')
-  await openMore(page, 'Commit archive')
+  await openTab(page, 'System', 'Commit Archive')
   if (isNewer) await expect(tableRow(page, 'e2e-nas')).toContainText('http://127.0.0.1:81/e2e/2')
   else await expect(textField(urls, 'Address')).toHaveValue('http://127.0.0.1:82')
   expect(await configValue('system', 'login', 'radius', 'server', '192.0.2.9', 'priority')).toBe('10')
@@ -288,14 +276,14 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
 
   // Delete it all.
   if (isNewer) {
-    await openMore(page, 'Commit archive')
+    await openTab(page, 'System', 'Commit Archive')
     await page.getByRole('button', { name: 'Delete destination e2e-nas' }).click()
   } else {
-    await openMore(page, 'Commit archive')
+    await openTab(page, 'System', 'Commit Archive')
     await urls.getByRole('button', { name: 'Remove destination 1' }).click()
     await queueSettings(urls)
   }
-  await openMore(page, 'Login options')
+  await openTab(page, 'System', 'Login Options')
   if (hasOperators) {
     await page.getByRole('button', { name: 'Delete operator group e2e-group' }).click()
     await expect(page.getByText(`User ${USER} belongs to the operator group e2e-group`)).toBeVisible()
@@ -304,13 +292,13 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await textField(loginForm, 'Sessions at the same time').fill('')
   await textField(loginForm, 'Before the login').fill('')
   await queueSettings(loginForm)
-  await openTab(page, 'Users')
+  await openTab(page, 'System', 'Users')
   await page.getByRole('button', { name: `Delete user ${USER}` }).click()
-  await openMore(page, 'Scheduled tasks')
+  await openTab(page, 'System', 'Scheduled Tasks')
   await page.getByRole('button', { name: `Delete task ${TASK}` }).click()
-  await openMore(page, 'RADIUS and TACACS+')
+  await openTab(page, 'System', 'RADIUS and TACACS+')
   await removeService(page, 'RADIUS')
-  await openTab(page, 'Syslog')
+  await openTab(page, 'System', 'Syslog')
   await page.getByRole('button', { name: 'Delete console logging rule kern' }).click()
   await page.getByRole('button', { name: 'Delete syslog server 192.0.2.20' }).click()
   await syslog.getByRole('checkbox', { name: 'Send the full host name' }).uncheck()
@@ -318,9 +306,14 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await queueSettings(syslog)
   await commitPendingChanges(page)
 
-  await page.goto('/system/more')
-  for (const name of ['Scheduled tasks', 'Commit archive', 'Login options', 'RADIUS and TACACS+']) {
-    await expect(tableRow(page, name)).toContainText('Not used')
+  for (const path of [
+    ['system', 'task-scheduler', 'task'],
+    [...ARCHIVE, 'location'],
+    ['system', 'login', 'timeout'],
+    ['system', 'login', 'banner', 'pre-login'],
+    ['system', 'login', 'radius'],
+  ]) {
+    expect(await configTree(...path)).toBeUndefined()
   }
 })
 

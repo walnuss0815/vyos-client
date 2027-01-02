@@ -27,14 +27,14 @@ export default function AreaLayout({ title, help, back, tabs }: AreaLayoutProps)
   const nav = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
 
-  // On a phone, the open tab can be outside of the visible part. Only
-  // then, because the Tab key continues from where was scrolled to, past
-  // the "Skip to content" link.
+  // On a phone, the open tab can be outside of the visible part. Not with
+  // scrollIntoView: the Tab key would continue from the open tab, past the
+  // "Skip to content" link.
   useEffect(() => {
-    if (!nav.current || nav.current.scrollWidth <= nav.current.clientWidth) return
-    nav.current
-      .querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    const tab = nav.current?.querySelector('[aria-current="page"]')?.getBoundingClientRect()
+    if (!nav.current || !tab) return
+    const bar = nav.current.getBoundingClientRect()
+    nav.current.scrollLeft += tab.left + tab.width / 2 - (bar.left + bar.width / 2)
   }, [pathname])
 
   return (
@@ -50,16 +50,19 @@ export default function AreaLayout({ title, help, back, tabs }: AreaLayoutProps)
           </Group>
           <div ref={setSlot} />
         </Group>
-        {/* Links, not Mantine's Tabs: those are for panels within a page. */}
+        {/* Links, not Mantine's Tabs: those are for panels within a page.
+            The line below them is a shadow, because a border is rounded to whole pixels of
+            the screen: at a zoom of 125%, tabs that overlap it would stick out of the
+            bar, and it would scroll vertically. */}
         {tabs && (
           <nav ref={nav} aria-label={title} className="overflow-x-auto">
-            <div className="flex min-w-fit gap-1 border-b border-surface-border sm:min-w-0 sm:flex-wrap">
+            <div className="flex min-w-fit gap-1 shadow-[inset_0_-1px_var(--color-surface-border)] sm:min-w-0 sm:flex-wrap">
               {tabs.map((tab) => (
                 <NavLink
                   key={tab.to}
                   to={tab.to}
                   className={({ isActive }) =>
-                    `mantine-focus-auto -mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition focus-visible:-outline-offset-2 ${
+                    `mantine-focus-auto border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition focus-visible:-outline-offset-2 ${
                       isActive
                         ? 'border-accent-500 text-accent-500'
                         : 'border-transparent text-slate-400 hover:border-surface-600 hover:text-slate-200'

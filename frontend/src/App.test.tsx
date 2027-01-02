@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
 import { useSessionStore } from './store/session'
 import { server } from './test/mocks/server'
-import { createTestQueryClient, renderWithProviders } from './test/testUtils'
+import { createTestQueryClient, renderWithProviders, routerHas } from './test/testUtils'
 
 function Address() {
   const { pathname, search, hash } = useLocation()
@@ -55,6 +55,65 @@ it.each([
 ])('redirects the old address %s to %s', async (from, to, title) => {
   renderApp(from)
   expect(await screen.findByRole('heading', { name: title })).toBeVisible()
+  await waitFor(() => expect(address()).toBe(to))
+})
+
+// All addresses of 2.11.0 below the tab "More", which three areas had then, and
+// the tab that has the page now. People have bookmarks of them: never remove one.
+it.each([
+  ['/interfaces/more', '/interfaces/live', 'Live State'],
+  ['/interfaces/more/tunnels', '/interfaces/tunnels', 'Tunnels'],
+  ['/interfaces/more/vti', '/interfaces/vti', 'VTI'],
+  ['/interfaces/more/dummy', '/interfaces/dummy', 'Dummy'],
+  ['/interfaces/more/loopback', '/interfaces/loopback', 'Loopback'],
+  ['/interfaces/more/vxlan', '/interfaces/vxlan', 'VXLAN'],
+  ['/interfaces/more/geneve', '/interfaces/geneve', 'GENEVE'],
+  ['/interfaces/more/l2tpv3', '/interfaces/l2tpv3', 'L2TPv3'],
+  ['/interfaces/more/macsec', '/interfaces/macsec', 'MACsec'],
+  ['/interfaces/more/pseudo-ethernet', '/interfaces/pseudo-ethernet', 'Pseudo-Ethernet'],
+  ['/interfaces/more/virtual-ethernet', '/interfaces/virtual-ethernet', 'Virtual Ethernet'],
+  ['/interfaces/more/input', '/interfaces/input', 'Input'],
+  ['/interfaces/more/wireless', '/interfaces/wireless', 'Wi-Fi'],
+  ['/interfaces/more/wwan', '/interfaces/wwan', 'Mobile'],
+  ['/interfaces/more/sstpc', '/interfaces/sstpc', 'SSTP Client'],
+  ['/protocols/more', '/protocols/live', 'Live Routes'],
+  ['/protocols/more/bfd', '/protocols/bfd', 'BFD'],
+  ['/protocols/more/rip', '/protocols/rip', 'RIP'],
+  ['/protocols/more/ripng', '/protocols/ripng', 'RIPng'],
+  ['/protocols/more/isis', '/protocols/isis', 'IS-IS'],
+  ['/protocols/more/openfabric', '/protocols/openfabric', 'OpenFabric'],
+  ['/protocols/more/babel', '/protocols/babel', 'Babel'],
+  ['/protocols/more/igmp-proxy', '/protocols/igmp-proxy', 'IGMP Proxy'],
+  ['/protocols/more/pim', '/protocols/pim', 'PIM'],
+  ['/protocols/more/pim6', '/protocols/pim6', 'PIM for IPv6'],
+  ['/protocols/more/rpki', '/protocols/rpki', 'RPKI'],
+  ['/protocols/more/mpls', '/protocols/mpls', 'MPLS'],
+  ['/protocols/more/segment-routing', '/protocols/segment-routing', 'Segment Routing'],
+  ['/protocols/more/traffic-engineering', '/protocols/traffic-engineering', 'Traffic Engineering'],
+  ['/routes/more/bfd', '/protocols/bfd', 'BFD'],
+  ['/system/more', '/system/general', 'General'],
+  ['/system/more/tasks', '/system/tasks', 'Scheduled Tasks'],
+  ['/system/more/commit-archive', '/system/commit-archive', 'Commit Archive'],
+  ['/system/more/login', '/system/login', 'Login Options'],
+  ['/system/more/remote-login', '/system/remote-login', 'RADIUS and TACACS+'],
+  ['/system/more/options', '/system/options', 'System Options'],
+  ['/system/more/conntrack', '/system/conntrack', 'Connection Tracking'],
+  ['/system/more/traffic-export', '/system/traffic-export', 'Traffic Export'],
+  ['/system/more/ip', '/system/ip', 'IP Options'],
+])('redirects %s to the tab at %s', async (from, to, tab) => {
+  routerHas(null)
+  renderApp(`${from}?vrf=red`)
+  expect(await screen.findByRole('link', { name: tab, current: 'page' })).toBeVisible()
+  await waitFor(() => expect(address()).toBe(`${to}?vrf=red`))
+  expect(screen.queryByText('Page not found')).not.toBeInTheDocument()
+})
+
+it.each([
+  ['/interfaces/more/vti/', '/interfaces/vti/'],
+  ['/system/more/conntrack?a=1#b', '/system/conntrack?a=1#b'],
+  ['/protocols/more/rip/an%20entry?vrf=red#b', '/protocols/rip/an%20entry?vrf=red#b'],
+])('keeps what follows the old address in %s', async (from, to) => {
+  renderApp(from)
   await waitFor(() => expect(address()).toBe(to))
 })
 

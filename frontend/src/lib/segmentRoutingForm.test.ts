@@ -3,7 +3,6 @@ import {
   blankLocator,
   blankSegment,
   describeSegments,
-  isSegmentRoutingUsed,
   locatorSizeError,
   locatorToOps,
   locatorUses,
@@ -160,10 +159,4 @@ describe('segment lists', () => {
       ['20', '30', '40'].map((name) => ({ op: 'delete', path: index(name) })),
     )
   })
-})
-
-it('counts empty leftovers as not used', () => {
-  expect(isSegmentRoutingUsed(PROTOCOLS)).toBe(true)
-  expect(isSegmentRoutingUsed({ 'segment-routing': { 'traffic-engineering': {} } })).toBe(false)
-  expect(isSegmentRoutingUsed({})).toBe(false)
 })

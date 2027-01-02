@@ -1,4 +1,4 @@
-import { Anchor, Text } from '@mantine/core'
+import { Anchor } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import type { QueuedStatus } from '../lib/queuedRows'
 import { compareNames, compareNumbers } from '../lib/sortable'
@@ -14,8 +14,6 @@ export interface UsageRow {
   state: { enabled: boolean; disabled?: boolean; queued?: QueuedStatus }
   /** Such as "2 networks". */
   entries?: string
-  /** What it is for, if the name doesn't say it. */
-  about?: string
 }
 
 type Row = UsageRow & { index: number; queued?: QueuedStatus }
@@ -37,17 +35,10 @@ export default function UsageList({ kind, rows, words }: UsageListProps) {
   const columns: Column<Row>[] = [
     {
       label: kind,
-      render: ({ name, to, about }) => (
-        <div>
-          <Anchor component={Link} to={to} inherit>
-            {name}
-          </Anchor>
-          {about && (
-            <Text size="xs" c="dimmed">
-              {about}
-            </Text>
-          )}
-        </div>
+      render: ({ name, to }) => (
+        <Anchor component={Link} to={to} inherit>
+          {name}
+        </Anchor>
       ),
       compare: (a, b) => compareNames(a.name, b.name),
     },

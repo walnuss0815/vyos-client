@@ -85,6 +85,14 @@ export async function addEntry(scope: Page | Locator, entryName: string): Promis
   return scope.getByRole('group', { name: new RegExp(`^${entryName} \\d+$`) }).last()
 }
 
+/** Opens a tab of an area with a click, because loading the app again drops queued
+ * secrets. Until the page is there, the one before stays open. */
+export async function openTab(page: Page, area: string, name: string): Promise<void> {
+  const tab = page.getByRole('navigation', { name: area, exact: true }).getByRole('link', { name, exact: true })
+  await tab.click()
+  await expect(tab).toHaveAttribute('aria-current', 'page')
+}
+
 /** Clicks the button that opens a drawer, such as "Add rule" or "Edit VRF
  * red", and returns the drawer. */
 export async function openDrawer(page: Page, button: string): Promise<Locator> {

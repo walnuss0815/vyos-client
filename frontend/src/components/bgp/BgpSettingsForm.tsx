@@ -608,8 +608,8 @@ function Mpls({ root, ...form }: Form & { root: string[] }) {
       <Text size="xs" c="dimmed">
         For neighbors that exchange labeled or VPN routes. These are for the networks of providers. MPLS also has to be on
         for the interfaces to them, under{' '}
-        <Anchor component={Link} to="/protocols/more/mpls" inherit>
-          More › MPLS
+        <Anchor component={Link} to="/protocols/mpls" inherit>
+          Protocols › MPLS
         </Anchor>
         .
       </Text>
@@ -887,8 +887,8 @@ function Monitoring(form: Form) {
     <OptionGroup legend="Monitoring stations (BMP)" values={values} keys={['bmpBuffer', 'bmpTargets']}>
       <Text size="xs" c="dimmed">
         Reports sessions and routes to a program such as OpenBMP, without encryption. First load BMP in the{' '}
-        <Anchor component={Link} to="/system/more/ip" inherit>
-          IP options
+        <Anchor component={Link} to="/system/ip" inherit>
+          IP Options
         </Anchor>
         , commit and restart the router. VyOS rejects a station before that.
       </Text>

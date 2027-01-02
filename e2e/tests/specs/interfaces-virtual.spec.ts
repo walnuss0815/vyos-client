@@ -6,6 +6,7 @@ import {
   configValue,
   login,
   openDrawer,
+  openTab,
   queueDrawer,
   resetConfig,
   setConfig,
@@ -65,12 +66,6 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
     return drawer
   }
 
-  /** Not with goto: a queued key doesn't survive when the page loads again. */
-  async function openType(name: string) {
-    await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'More' }).click()
-    await page.getByRole('link', { name, exact: true }).click()
-  }
-
   async function traceThroughTunnel() {
     await page.goto('/diagnostics/traceroute')
     await textField(page, 'Target').fill('2001:db8:77::1')
@@ -79,7 +74,7 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   }
 
   // Like the tunnel of a broker.
-  await page.goto('/interfaces/more/tunnels')
+  await page.goto('/interfaces/tunnels')
   let drawer = await addTunnel('tun7', 'sit', '198.18.0.1', '198.18.0.2', '2001:db8:77::2/64')
   await textField(drawer, 'MTU').fill('1480')
   await queueDrawer(drawer)
@@ -87,7 +82,7 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   await choiceField(drawer, 'VRF').fill('e2e-tun')
   await queueDrawer(drawer)
 
-  await openType('VTI')
+  await openTab(page, 'Interfaces', 'VTI')
   drawer = await openDrawer(page, 'Add VTI interface')
   await textField(drawer, 'Name').fill('vti7')
   await addToList(drawer, 'Addresses', '10.97.0.1/30')
@@ -95,7 +90,7 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   await choiceField(drawer, 'IPv4 MSS').fill('1350')
   await queueDrawer(drawer)
 
-  await openType('Dummy')
+  await openTab(page, 'Interfaces', 'Dummy')
   drawer = await openDrawer(page, 'Add dummy interface')
   await textField(drawer, 'Name').fill('dum8')
   await addToList(drawer, 'Addresses', '10.98.0.1/32', '2001:db8:98::1/128')
@@ -103,7 +98,7 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   await drawer.getByRole('checkbox', { name: "Don't route IPv4" }).check()
   await queueDrawer(drawer)
 
-  await openType('Loopback')
+  await openTab(page, 'Interfaces', 'Loopback')
   await expect(tableRow(page, '127.0.0.1/8')).toContainText('automatic')
   drawer = await openDrawer(page, 'Edit loopback interface lo')
   await addToList(drawer, 'Addresses', '10.99.0.1/32')
@@ -112,12 +107,10 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
 
   await traceThroughTunnel()
 
-  await page.goto('/interfaces/more')
-  await expect(tableRow(page, 'Tunnels')).toContainText(/In use\s*2 tunnels/)
-  await openType('Tunnels')
+  await page.goto('/interfaces/tunnels')
   await expect(tableRow(page, 'tun7')).toContainText(/Up\s*SIT.*2001:db8:77::2\/64/)
   await expect(tableRow(page, 'tun8')).toContainText('e2e-tun')
-  await openType('Loopback')
+  await openTab(page, 'Interfaces', 'Loopback')
   await expect(tableRow(page, /^lo/)).toContainText(/10\.99\.0\.1\/32.*127\.0\.0\.1\/8/)
 
   await setConfig([
@@ -136,7 +129,7 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   ])
 
   // Now GRE, with a key.
-  await page.goto('/interfaces/more/tunnels')
+  await page.goto('/interfaces/tunnels')
   await page.getByRole('button', { name: 'Delete tunnel tun7' }).click()
   await expect(page.getByRole('dialog')).toContainText('Still used by Protocols: Static route 2001:db8:78::/48.')
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
@@ -150,12 +143,12 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
     await textField(drawer, 'MTU').fill('1472')
     await queueDrawer(drawer)
   }
-  await openType('VTI')
+  await openTab(page, 'Interfaces', 'VTI')
   await expect(tableRow(page, 'vti7')).toContainText(/Down\s*e2e-vti/)
   drawer = await openDrawer(page, 'Edit VTI interface vti7')
   await textField(drawer, 'MTU').fill('1400')
   await queueDrawer(drawer)
-  await openType('Dummy')
+  await openTab(page, 'Interfaces', 'Dummy')
   drawer = await openDrawer(page, 'Edit dummy interface dum8')
   await textField(drawer, 'Description').fill('e2e service')
   await drawer.getByRole('checkbox', { name: "Don't route IPv4" }).uncheck()
@@ -166,19 +159,19 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   expect(await configValue(...DUM8, 'description')).toBe('e2e service')
   await traceThroughTunnel()
 
-  await page.goto('/interfaces/more/vti')
+  await page.goto('/interfaces/vti')
   await page.getByRole('link', { name: 'e2e-vti' }).click()
   await expect(choiceField(page, 'Interface')).toHaveValue('vti7')
   await resetConfig([ROUTE, IPSEC])
 
-  await page.goto('/interfaces/more/tunnels')
+  await page.goto('/interfaces/tunnels')
   await page.getByRole('button', { name: 'Delete tunnel tun7' }).click()
   await page.getByRole('button', { name: 'Delete tunnel tun8' }).click()
-  await openType('VTI')
+  await openTab(page, 'Interfaces', 'VTI')
   await page.getByRole('button', { name: 'Delete VTI interface vti7' }).click()
-  await openType('Dummy')
+  await openTab(page, 'Interfaces', 'Dummy')
   await page.getByRole('button', { name: 'Delete dummy interface dum8' }).click()
-  await openType('Loopback')
+  await openTab(page, 'Interfaces', 'Loopback')
   drawer = await openDrawer(page, 'Edit loopback interface lo')
   await choiceField(drawer, 'Addresses').press('Backspace')
   await queueDrawer(drawer)
@@ -186,6 +179,6 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
 
   await expect(tableRow(page, /^lo/)).not.toContainText('10.99.0.1/32')
   await expect(tableRow(page, /^lo/)).toContainText('127.0.0.1/8')
-  await openType('Tunnels')
+  await openTab(page, 'Interfaces', 'Tunnels')
   await expect(page.getByText('No tunnels yet.')).toBeVisible()
 })

@@ -87,8 +87,8 @@ export default function DmvpnPage() {
       <Text size="sm" mb="md">
         DMVPN connects many sites with a single tunnel interface on each router. The spokes sign in to a hub, which
         helps them to find each other. First add a tunnel of the kind GRE without a remote address under{' '}
-        <Anchor component={Link} to="/interfaces/more/tunnels" inherit>
-          Interfaces › More › Tunnels
+        <Anchor component={Link} to="/interfaces/tunnels" inherit>
+          Interfaces › Tunnels
         </Anchor>
         , then choose it here and protect it with an IPsec profile. The networks behind the other routers need{' '}
         <Anchor component={Link} to="/protocols/static" inherit>

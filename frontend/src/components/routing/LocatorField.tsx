@@ -42,8 +42,8 @@ export function LocatorNote() {
   return (
     <Text size="xs" c="dimmed">
       Add locators under{' '}
-      <Anchor component={Link} to="/protocols/more/segment-routing" inherit>
-        Protocols › More › Segment routing
+      <Anchor component={Link} to="/protocols/segment-routing" inherit>
+        Protocols › Segment Routing
       </Anchor>
       . The router and all VRFs share them.
     </Text>

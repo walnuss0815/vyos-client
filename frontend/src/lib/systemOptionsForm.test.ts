@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   autoNumberError,
   cpuListError,
-  hasSystemOptions,
   parseSystemOptions,
   proxyErrors,
   systemOptionsToOps,
@@ -85,11 +84,6 @@ describe('systemOptionsToOps', () => {
       { op: 'set', path: at('sysctl', 'parameter', 'net.a', 'value'), value: '2' },
     ])
   })
-})
-
-it('tells whether options are used', () => {
-  expect(hasSystemOptions({ 'host-name': 'a', logs: {} })).toBe(false)
-  expect(hasSystemOptions({ console: { device: { ttyS0: {} } } })).toBe(true)
 })
 
 it('checks lists of CPUs', () => {

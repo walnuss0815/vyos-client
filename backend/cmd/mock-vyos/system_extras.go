@@ -2,7 +2,7 @@ package main
 
 import "github.com/walnuss0815/vyos-client/backend/internal/testutil"
 
-// seedSystemExtras adds what is on the pages below System > More, and the rare
+// seedSystemExtras adds what is on the rarer pages of System, and the rare
 // options of users and syslog.
 func seedSystemExtras(fake *testutil.FakeVyOS) {
 	system := at(fake.Config, "system")

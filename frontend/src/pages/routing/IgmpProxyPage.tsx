@@ -53,7 +53,7 @@ export default function IgmpProxyPage() {
       <Text size="sm" mb="md">
         Brings the TV channels of your provider (IPTV) into your networks, each while a device watches it. Only for
         IPv4. For multicast between several routers of your own, use{' '}
-        <Anchor component={Link} to="/protocols/more/pim" inherit>
+        <Anchor component={Link} to="/protocols/pim" inherit>
           PIM
         </Anchor>{' '}
         instead: VyOS runs only one of them.

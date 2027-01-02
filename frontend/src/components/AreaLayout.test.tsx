@@ -37,10 +37,7 @@ function renderArea(SecondPage = lazyPage(async () => ({ default: () => <p>Secon
   )
 }
 
-afterEach(() => {
-  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-  vi.restoreAllMocks()
-})
+afterEach(() => vi.restoreAllMocks())
 
 describe('AreaLayout', () => {
   it('shows title, help and tabs as links, and marks the open tab', () => {
@@ -79,17 +76,12 @@ describe('AreaLayout', () => {
     expect(screen.getByRole('heading', { name: 'Area' })).toBe(heading)
   })
 
-  it.each([
-    ['scrolls the open tab into view if the tabs are cut off', 500, [['One']]],
-    ['does not scroll if all tabs are visible', 0, []],
-  ])('%s', (_, scrollWidth, calls) => {
-    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(scrollWidth)
-    const scrolled = vi.fn()
-    Element.prototype.scrollIntoView = function () {
-      scrolled(this.textContent)
-    }
+  it('scrolls the open tab to the middle if the tabs are cut off', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.textContent === 'One' ? new DOMRect(500, 0, 60, 38) : new DOMRect(16, 0, 300, 38)
+    })
     renderArea()
-    expect(scrolled.mock.calls).toEqual(calls)
+    expect(screen.getByRole('navigation', { name: 'Area' }).scrollLeft).toBe(364)
   })
 })
 

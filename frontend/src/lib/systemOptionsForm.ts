@@ -1,6 +1,6 @@
 import { isSecretName, type NameValueFormValues } from './containerForm'
 import { entryOps, fieldOps, readEntries, readFields, type FieldPaths, type Secret } from './configOps'
-import { child, isRecord } from './configTree'
+import { child } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
 export const KEYBOARD_LAYOUTS = ['us', 'uk', 'fr', 'de', 'es', 'fi', 'it', 'jp106', 'no', 'dk', 'se-latin1', 'dvorak']
@@ -278,15 +278,6 @@ function switchedOff({ watchdog, kdump }: SystemOptions): Partial<OptionFields> 
     ...(watchdog ? {} : { watchdogModule: '', watchdogTimeout: '', watchdogShutdown: '', watchdogReboot: '' }),
     ...(kdump ? {} : { kdumpMemory: '', kdumpPath: '' }),
   }
-}
-
-/** The nodes below `system` that this page shows. */
-export const OPTION_NODES = ['option', 'console', 'lcd', 'logs', 'proxy', 'sysctl', 'acceleration', 'watchdog']
-
-/** Whether any of them has settings. */
-export function hasSystemOptions(system: unknown): boolean {
-  const isUsed = (node: unknown): boolean => (isRecord(node) ? Object.keys(node).length > 0 : node !== undefined)
-  return OPTION_NODES.some((name) => isUsed(child(system, name)))
 }
 
 // --- checks -------------------------------------------------------------------

@@ -88,7 +88,7 @@ describe('SuricataPage', () => {
     expect(screen.queryByRole('button', { name: 'Download every night' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'scheduled task suricata-rules' })).toHaveAttribute(
       'href',
-      '/system/more/tasks',
+      '/system/tasks',
     )
   })
 

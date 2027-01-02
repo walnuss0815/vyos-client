@@ -105,8 +105,8 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
                   ))}
                 </List>
                 Enter this under{' '}
-                <Anchor component={Link} to="/system/more/options" inherit>
-                  System options
+                <Anchor component={Link} to="/system/options" inherit>
+                  System Options
                 </Anchor>
                 , in “Reserved CPUs and memory”. Then commit, save and restart the router before you commit the changes
                 here.

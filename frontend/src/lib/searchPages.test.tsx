@@ -68,6 +68,8 @@ it.each([
   ['ssh', 'Service › SSH'],
   ['dashboard', 'Dashboard'],
   ['import', 'Config Tree › Import'],
+  ['lte', 'Interfaces › Mobile'],
+  ['netflow', 'System › Traffic Export'],
 ])('finds "%s"', (query, title) => {
   expect(titles(query)[0]).toBe(title)
 })

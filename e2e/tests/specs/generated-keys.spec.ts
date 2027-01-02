@@ -52,7 +52,7 @@ test('generates keys and secrets that VyOS accepts', async ({ page }) => {
     await queueDrawer(drawer)
   }
 
-  await follow(page, 'Interfaces', 'More', 'MACsec')
+  await follow(page, 'Interfaces', 'MACsec')
   let drawer = await openDrawer(page, 'Add MACsec interface')
   await textField(drawer, 'Name').fill('macsec6')
   await choiceField(drawer, 'Interface').fill('eth1')

@@ -2,12 +2,10 @@ import type { ComponentType } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AreaLayout from './components/AreaLayout'
 import Layout from './components/Layout'
-import MoreLayout from './components/MoreLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import { useApplyTheme } from './hooks/useApplyTheme'
 import { lazyPage } from './lib/lazyPage'
 import ConfigTreeLayout from './pages/configtree/ConfigTreeLayout'
-import { MORE_PAGES } from './pages/areaTabs'
 import ContainerLayout from './pages/container/ContainerLayout'
 // Not a lazyPage: after signing in, it would appear 0.3 seconds later,
 // because React shows a "Loading…" for at least that long.
@@ -65,7 +63,6 @@ const WirelessPage = lazyPage(() => import('./pages/interfaces/WirelessPage'))
 const WwanPage = lazyPage(() => import('./pages/interfaces/WwanPage'))
 const LiveStatePage = lazyPage(() => import('./pages/interfaces/LiveStatePage'))
 const LoopbackPage = lazyPage(() => import('./pages/interfaces/LoopbackPage'))
-const InterfacesMorePage = lazyPage(() => import('./pages/interfaces/MorePage'))
 const NeighborsPage = lazyPage(() => import('./pages/interfaces/NeighborsPage'))
 const PppoePage = lazyPage(() => import('./pages/interfaces/PppoePage'))
 const TunnelsPage = lazyPage(() => import('./pages/interfaces/TunnelsPage'))
@@ -157,7 +154,6 @@ const HistoryPage = lazyPage(() => import('./pages/system/HistoryPage'))
 const SystemImagesPage = lazyPage(() => import('./pages/system/ImagesPage'))
 const SystemIpOptionsPage = lazyPage(() => import('./pages/system/IpOptionsPage'))
 const LoginOptionsPage = lazyPage(() => import('./pages/system/LoginOptionsPage'))
-const ProtocolsMorePage = lazyPage(() => import('./pages/routing/MorePage'))
 const BfdPage = lazyPage(() => import('./pages/routing/BfdPage'))
 const RipPage = lazyPage(() => import('./pages/routing/RipPage'))
 const RipngPage = lazyPage(() => import('./pages/routing/RipngPage'))
@@ -171,7 +167,6 @@ const SegmentRoutingPage = lazyPage(() => import('./pages/routing/SegmentRouting
 const TrafficEngineeringPage = lazyPage(() => import('./pages/routing/TrafficEngineeringPage'))
 const RpkiPage = lazyPage(() => import('./pages/routing/RpkiPage'))
 const IgmpProxyPage = lazyPage(() => import('./pages/routing/IgmpProxyPage'))
-const SystemMorePage = lazyPage(() => import('./pages/system/MorePage'))
 const SystemOptionsPage = lazyPage(() => import('./pages/system/OptionsPage'))
 const PowerPage = lazyPage(() => import('./pages/system/PowerPage'))
 const RemoteLoginPage = lazyPage(() => import('./pages/system/RemoteLoginPage'))
@@ -213,7 +208,17 @@ function AreaIndex({ to, page: Page }: { to: string; page: ComponentType }) {
   )
 }
 
-/** For an area that used to be at `from`, such as Protocols at /routes. */
+/** Where areas and tabs used to be, and where they are now. Everything below an
+ * old address leads to the same below the new one, for links and bookmarks. */
+const OLD_ADDRESSES = [
+  ['/routes', '/protocols'],
+  ['/dhcp', '/service/dhcp-server'],
+  ['/interfaces/more', '/interfaces'],
+  ['/protocols/more', '/protocols'],
+  ['/system/more', '/system'],
+]
+
+/** For what used to be at `from`, see OLD_ADDRESSES. */
 function OldAreaRedirect({ from, to }: { from: string; to: string }) {
   const { pathname, search, hash } = useLocation()
   return <Navigate to={to + pathname.slice(from.length) + search + hash} replace />
@@ -234,6 +239,10 @@ export default function App() {
           <Route path="/" element={<AreaLayout title="Dashboard" />}>
             <Route index element={<DashboardPage />} />
           </Route>
+
+          {OLD_ADDRESSES.map(([from, to]) => (
+            <Route key={from} path={`${from}/*`} element={<OldAreaRedirect from={from} to={to} />} />
+          ))}
 
           <Route path="/firewall" element={<FirewallLayout />}>
             <Route index element={<AreaIndex to="zones" page={ZonesPage} />} />
@@ -256,26 +265,22 @@ export default function App() {
             <Route path="openvpn" element={<OpenvpnPage />} />
             <Route path="pppoe" element={<PppoePage />} />
             <Route path="vrfs" element={<VrfPage />} />
-            <Route path="more" element={<MoreLayout to="/interfaces/more" pages={MORE_PAGES.interfaces} />}>
-              <Route index element={<InterfacesMorePage />} />
-              <Route path="tunnels" element={<TunnelsPage />} />
-              <Route path="vti" element={<VtiPage />} />
-              <Route path="dummy" element={<DummyPage />} />
-              <Route path="loopback" element={<LoopbackPage />} />
-              <Route path="vxlan" element={<VxlanPage />} />
-              <Route path="geneve" element={<GenevePage />} />
-              <Route path="l2tpv3" element={<L2tpv3Page />} />
-              <Route path="macsec" element={<MacsecPage />} />
-              <Route path="pseudo-ethernet" element={<PseudoEthernetPage />} />
-              <Route path="virtual-ethernet" element={<VirtualEthernetPage />} />
-              <Route path="input" element={<InputPage />} />
-              <Route path="wireless" element={<WirelessPage />} />
-              <Route path="wwan" element={<WwanPage />} />
-              <Route path="sstpc" element={<SstpcPage />} />
-            </Route>
+            <Route path="tunnels" element={<TunnelsPage />} />
+            <Route path="vti" element={<VtiPage />} />
+            <Route path="dummy" element={<DummyPage />} />
+            <Route path="loopback" element={<LoopbackPage />} />
+            <Route path="vxlan" element={<VxlanPage />} />
+            <Route path="geneve" element={<GenevePage />} />
+            <Route path="l2tpv3" element={<L2tpv3Page />} />
+            <Route path="macsec" element={<MacsecPage />} />
+            <Route path="pseudo-ethernet" element={<PseudoEthernetPage />} />
+            <Route path="virtual-ethernet" element={<VirtualEthernetPage />} />
+            <Route path="input" element={<InputPage />} />
+            <Route path="wireless" element={<WirelessPage />} />
+            <Route path="wwan" element={<WwanPage />} />
+            <Route path="sstpc" element={<SstpcPage />} />
           </Route>
 
-          <Route path="/routes/*" element={<OldAreaRedirect from="/routes" to="/protocols" />} />
           <Route path="/protocols" element={<RoutingLayout />}>
             <Route index element={<AreaIndex to="live" page={LiveRoutesPage} />} />
             <Route path="live" element={<LiveRoutesPage />} />
@@ -284,22 +289,19 @@ export default function App() {
             <Route path="failover" element={<FailoverPage />} />
             <Route path="ospf" element={<OSPFPage />} />
             <Route path="ospfv3" element={<OSPFv3Page />} />
-            <Route path="more" element={<MoreLayout to="/protocols/more" pages={MORE_PAGES.protocols} />}>
-              <Route index element={<ProtocolsMorePage />} />
-              <Route path="bfd" element={<BfdPage />} />
-              <Route path="rip" element={<RipPage />} />
-              <Route path="ripng" element={<RipngPage />} />
-              <Route path="isis" element={<IsisPage />} />
-              <Route path="openfabric" element={<OpenfabricPage />} />
-              <Route path="babel" element={<BabelPage />} />
-              <Route path="igmp-proxy" element={<IgmpProxyPage />} />
-              <Route path="pim" element={<PimPage />} />
-              <Route path="pim6" element={<Pim6Page />} />
-              <Route path="rpki" element={<RpkiPage />} />
-              <Route path="mpls" element={<MplsPage />} />
-              <Route path="segment-routing" element={<SegmentRoutingPage />} />
-              <Route path="traffic-engineering" element={<TrafficEngineeringPage />} />
-            </Route>
+            <Route path="bfd" element={<BfdPage />} />
+            <Route path="rip" element={<RipPage />} />
+            <Route path="ripng" element={<RipngPage />} />
+            <Route path="isis" element={<IsisPage />} />
+            <Route path="openfabric" element={<OpenfabricPage />} />
+            <Route path="babel" element={<BabelPage />} />
+            <Route path="igmp-proxy" element={<IgmpProxyPage />} />
+            <Route path="pim" element={<PimPage />} />
+            <Route path="pim6" element={<Pim6Page />} />
+            <Route path="rpki" element={<RpkiPage />} />
+            <Route path="mpls" element={<MplsPage />} />
+            <Route path="segment-routing" element={<SegmentRoutingPage />} />
+            <Route path="traffic-engineering" element={<TrafficEngineeringPage />} />
           </Route>
           <Route path="/protocols/bgp" element={<BgpLayout />}>
             <Route index element={<AreaIndex to="neighbors" page={BgpPages} />} />
@@ -363,7 +365,6 @@ export default function App() {
             <Route path="defaults" element={<DefaultsPage />} />
           </Route>
 
-          <Route path="/dhcp/*" element={<OldAreaRedirect from="/dhcp" to="/service/dhcp-server" />} />
           <Route path="/service" element={<ServiceLayout />}>
             <Route index element={<ServicesPage />} />
             <Route path="ntp" element={<NtpPage />} />
@@ -428,17 +429,14 @@ export default function App() {
             <Route path="power" element={<PowerPage />} />
             <Route path="images" element={<SystemImagesPage />} />
             <Route path="upgrades" element={<UpgradesPage />} />
-            <Route path="more" element={<MoreLayout to="/system/more" pages={MORE_PAGES.system} />}>
-              <Route index element={<SystemMorePage />} />
-              <Route path="tasks" element={<TasksPage />} />
-              <Route path="commit-archive" element={<CommitArchivePage />} />
-              <Route path="login" element={<LoginOptionsPage />} />
-              <Route path="remote-login" element={<RemoteLoginPage />} />
-              <Route path="options" element={<SystemOptionsPage />} />
-              <Route path="conntrack" element={<ConntrackPage />} />
-              <Route path="traffic-export" element={<TrafficExportPage />} />
-              <Route path="ip" element={<SystemIpOptionsPage />} />
-            </Route>
+            <Route path="tasks" element={<TasksPage />} />
+            <Route path="commit-archive" element={<CommitArchivePage />} />
+            <Route path="login" element={<LoginOptionsPage />} />
+            <Route path="remote-login" element={<RemoteLoginPage />} />
+            <Route path="options" element={<SystemOptionsPage />} />
+            <Route path="conntrack" element={<ConntrackPage />} />
+            <Route path="traffic-export" element={<TrafficExportPage />} />
+            <Route path="ip" element={<SystemIpOptionsPage />} />
           </Route>
           <Route path="/system/vpp" element={<VppLayout />}>
             <Route index element={<AreaIndex to="overview" page={VppOverviewPage} />} />

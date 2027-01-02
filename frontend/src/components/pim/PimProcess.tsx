@@ -61,7 +61,7 @@ export default function PimProcess({ version }: { version: PimVersion }) {
         {ipv6 ? (
           <>
             IPv4 has{' '}
-            <Anchor component={Link} to="/protocols/more/pim" inherit>
+            <Anchor component={Link} to="/protocols/pim" inherit>
               a page of its own
             </Anchor>
             .
@@ -69,7 +69,7 @@ export default function PimProcess({ version }: { version: PimVersion }) {
         ) : (
           <>
             For the TV channels of your provider (IPTV), use the{' '}
-            <Anchor component={Link} to="/protocols/more/igmp-proxy" inherit>
+            <Anchor component={Link} to="/protocols/igmp-proxy" inherit>
               IGMP proxy
             </Anchor>{' '}
             instead: VyOS runs only one of them.

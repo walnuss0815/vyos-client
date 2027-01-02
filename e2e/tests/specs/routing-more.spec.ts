@@ -5,6 +5,7 @@ import {
   addToList,
   choiceField,
   commitPendingChanges,
+  configTree,
   configValue,
   login,
   openDrawer,
@@ -73,9 +74,7 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   await setConfig(cable('veth81', 'veth82', '198.18.81', 'e2efar', '1881'))
   await login(page)
 
-  await page.goto('/protocols/more')
-  await expect(tableRow(page, 'BFD')).toContainText('Not used')
-  await page.getByRole('link', { name: 'BFD' }).click()
+  await page.goto('/protocols/bfd')
   await expect(page.getByText('No neighbors are watched.')).toBeVisible()
   let drawer = await openDrawer(page, 'Add profile')
   await textField(drawer, 'Name').fill('e2e')
@@ -99,12 +98,12 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   await hop.getByRole('button', { name: 'More options' }).click()
   await hop.getByRole('checkbox', { name: 'Watch the next hop with BFD' }).check()
   await choiceField(hop, 'BFD profile').fill('e2e')
-  await expect(hop.getByRole('link', { name: 'Protocols › More › BFD' })).toBeVisible()
+  await expect(hop.getByRole('link', { name: 'Protocols › BFD' })).toBeVisible()
   await queueDrawer(drawer)
   await commitPendingChanges(page)
 
   const status = page.getByRole('region', { name: 'Live status' })
-  await expectRow(page, '/protocols/more/bfd', /^198\.18\.81\.2/, /Up.*route or protocol/)
+  await expectRow(page, '/protocols/bfd', /^198\.18\.81\.2/, /Up.*route or protocol/)
   await expect(tableRow(status, /^198\.18\.81\.1/)).toContainText(/Up.*VRF e2efar.*peer below/)
   expect(await showOutput('ip', 'route', '203.0.113.0/24')).toContain('via veth81')
 
@@ -143,7 +142,7 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   }
   await commitPendingChanges(page)
 
-  await expectRow(page, '/protocols/more/bfd', /^198\.18\.81\.2/, /Down.*stopped answering/)
+  await expectRow(page, '/protocols/bfd', /^198\.18\.81\.2/, /Down.*stopped answering/)
   await expect(tableRow(status, '2001:db8:81::2')).toContainText('Disabled')
   expect(await showOutput('ip', 'route', '203.0.113.0/24')).toContain('not in table')
 
@@ -163,7 +162,7 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   await addToList(drawer, 'Answer on', 'eth1')
   await queueDrawer(drawer)
 
-  await page.goto('/protocols/more/bfd')
+  await page.goto('/protocols/bfd')
   drawer = await openDrawer(page, 'Edit BFD peer 2001:db8:81::2')
   await drawer.getByRole('checkbox', { name: 'Other routers are in between' }).uncheck()
   await drawer.getByRole('checkbox', { name: 'Echo mode' }).check()
@@ -187,7 +186,7 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   await expect(tableRow(page, '2001:db8:81::60')).toContainText('eth1')
   await page.getByRole('button', { name: 'Delete fixed ARP entry 198.18.81.50 on veth81' }).click()
   await page.getByRole('button', { name: 'Delete neighbor proxy 2001:db8:81::60' }).click()
-  await page.goto('/protocols/more/bfd')
+  await page.goto('/protocols/bfd')
   await expect(page.getByText('No profiles yet.')).toBeVisible()
   await expect(tableRow(page.getByRole('region', { name: 'Peers' }), '2001:db8:81::2')).toContainText('echo mode')
   await page.getByRole('button', { name: 'Delete BFD peer 2001:db8:81::2' }).click()
@@ -197,7 +196,7 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   await expect(page.getByText('No fixed ARP entries yet.')).toBeVisible()
   await expect(page.getByText('The router answers for no other addresses.')).toBeVisible()
   expect(await showOutput('arp')).not.toMatch(/198\.18\.81\.(2|50) .*PERMANENT/)
-  await page.goto('/protocols/more/bfd')
+  await page.goto('/protocols/bfd')
   await expect(page.getByText('No peers yet.')).toBeVisible()
 })
 
@@ -212,7 +211,7 @@ test('forwards multicast from the provider to a network that asks for it', async
     ...cable('veth83', 'veth84', '198.18.83', 'e2enear', '1883'),
   ])
   await login(page)
-  await page.goto('/protocols/more/igmp-proxy')
+  await page.goto('/protocols/igmp-proxy')
   await page.getByRole('button', { name: 'Switch on IGMP proxy' }).click()
   let form = settingsForm(page, 'IGMP proxy')
   const entry = (n: number) => form.getByRole('group', { name: `interface ${n}`, exact: true })
@@ -224,7 +223,7 @@ test('forwards multicast from the provider to a network that asks for it', async
 
   const status = page.getByRole('region', { name: 'Live status' })
   await expect(async () => {
-    await page.goto('/protocols/more/igmp-proxy')
+    await page.goto('/protocols/igmp-proxy')
     await expect(status.getByText('Nobody watches anything now.')).toBeVisible({ timeout: 8000 })
   }).toPass({ timeout: 60_000 })
 
@@ -238,11 +237,11 @@ test('forwards multicast from the provider to a network that asks for it', async
     ].map((option) => [...VXLAN, name, ...option])
   await setConfig(vxlan('vxlan82', '82', 'veth84'))
   await expect(async () => {
-    await page.goto('/protocols/more/igmp-proxy')
+    await page.goto('/protocols/igmp-proxy')
     await expect(status.getByText('239.81.0.1')).toBeVisible({ timeout: 8000 })
   }).toPass({ timeout: 60_000 })
   await setConfig([...vxlan('vxlan81', '81', 'veth82'), [...VXLAN, 'vxlan81', 'address', '198.18.90.1/24']])
-  await expectRow(page, '/protocols/more/igmp-proxy', /^veth83/, /nothing.+ in \d+ packets?/)
+  await expectRow(page, '/protocols/igmp-proxy', /^veth83/, /nothing.+ in \d+ packets?/)
   await expect(tableRow(status, /^veth81/)).toContainText(/Provider.+ in \d+ packets?.*nothing/)
 
   form = settingsForm(page, 'IGMP proxy')
@@ -255,7 +254,7 @@ test('forwards multicast from the provider to a network that asks for it', async
   await page.getByRole('button', { name: 'Pause IGMP proxy' }).click()
   await commitPendingChanges(page)
 
-  await page.goto('/protocols/more/igmp-proxy')
+  await page.goto('/protocols/igmp-proxy')
   await expect(page.getByText('The IGMP proxy is paused.')).toBeVisible()
   await expect(textField(entry(2), 'Lowest TTL')).toHaveValue('2')
   expect(await configValue(...IGMP, 'interface', 'veth83', 'whitelist')).toBe('239.99.0.0/16')
@@ -264,11 +263,10 @@ test('forwards multicast from the provider to a network that asks for it', async
 
   // It joins no group that isn't in the list.
   await expect(async () => {
-    await page.goto('/protocols/more/igmp-proxy')
+    await page.goto('/protocols/igmp-proxy')
     await expect(status.getByText('Nobody watches anything now.')).toBeVisible({ timeout: 8000 })
   }).toPass({ timeout: 60_000 })
   await removeService(page, 'IGMP proxy')
   await commitPendingChanges(page)
-  await page.goto('/protocols/more')
-  await expect(tableRow(page, 'IGMP proxy')).toContainText('Not used')
+  expect(await configTree(...IGMP)).toBeUndefined()
 })
